@@ -27,6 +27,8 @@ services:
     environment:
       DATABASE_URL: ${PIXLE_DATABASE_URL}
       COOKIE_SECURE: "true"
+      # Prometheus metrics for the vps-infra monitoring stack; not published.
+      METRICS_PORT: "9000"
     depends_on:
       db:
         condition: service_healthy

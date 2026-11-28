@@ -1,10 +1,13 @@
 import logging
+import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from prometheus_client import start_http_server
+from prometheus_fastapi_instrumentator import Instrumentator
 from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -23,6 +26,8 @@ from backend.services import (
 
 LOGGER = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent.parent
+# Histogram buckets shared with Mnemo, so both apps' dashboards work alike.
+LATENCY_BUCKETS = (0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30)
 
 
 def create_app(engine=None, today=None, secure_cookie=None):
@@ -30,15 +35,21 @@ def create_app(engine=None, today=None, secure_cookie=None):
     database = engine if engine is not None else make_engine()
     current_date = today or (lambda: datetime.now(timezone.utc).date())
     secure_cookie = resolve_secure_cookie(secure_cookie)
+    # Prometheus metrics are off unless METRICS_PORT is set. They use their own
+    # port because the API port is published on the host.
+    metrics_port = os.environ.get("METRICS_PORT")
 
     @asynccontextmanager
     async def lifespan(_):
+        metrics_server = start_http_server(int(metrics_port))[0] if metrics_port else None
         try:
             with database.connect() as connection:
                 connection.execute(text("SELECT 1"))
                 connection.execute(select(Puzzle.date).limit(1))
             yield
         finally:
+            if metrics_server is not None:
+                metrics_server.shutdown()
             if owns_engine:
                 database.dispose()
 
@@ -61,4 +72,8 @@ def create_app(engine=None, today=None, secure_cookie=None):
         return JSONResponse(status_code=503, content={"detail": "Database temporarily unavailable"})
 
     register_routes(app, session_dependency, daily_service, practice_service)
+    if metrics_port:
+        Instrumentator(excluded_handlers=["^/api/health$"]).instrument(
+            app, latency_lowr_buckets=LATENCY_BUCKETS
+        )
     return app

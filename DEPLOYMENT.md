@@ -6,6 +6,10 @@ Docker Compose runs:
 - `api` (FastAPI on host port `18000`)
 - `db` (PostgreSQL with persistent volume)
 
+The API also serves Prometheus metrics on port `9000` (`METRICS_PORT`), which
+is not published; the `vps-infra` monitoring stack scrapes it over
+`pixle_default`.
+
 It is fronted by Caddy in the separate **`vps-infra` stack**.
 When Caddy runs in Docker, `host.docker.internal` needs access to Pixle's host
 ports; keep host firewall rules restrictive so only intended public paths are exposed.
