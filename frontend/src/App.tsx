@@ -400,10 +400,10 @@ export function App() {
       0,
     );
     const remaining = Math.max(0, Math.floor((nextUtcMidnight - clock) / 1000));
-    const hours = Math.floor(remaining / 3600).toString().padStart(2, "0");
+    const hours = Math.floor(remaining / 3600);
     const minutes = Math.floor((remaining % 3600) / 60).toString().padStart(2, "0");
     const seconds = (remaining % 60).toString().padStart(2, "0");
-    return `${hours}:${minutes}:${seconds}`;
+    return `${hours}h ${minutes}m ${seconds}s`;
   }, [clock]);
 
   return <div className="shell">
@@ -651,7 +651,7 @@ export function App() {
       </section>
     </div>}
     <footer>
-      <span>A new face, every day · <span className="footer-countdown" role="status" aria-live="polite">Next in {nextPuzzleCountdown}</span></span>
+      <span>A new face, every day · <span className="footer-countdown" role="status" aria-live="polite">Next in {nextPuzzleCountdown.split(/(\d+)/).filter(Boolean).map((part, index) => /\d/.test(part) ? <b key={index}>{part}</b> : <span key={index} className="countdown-unit">{part}</span>)}</span></span>
       <a className="about-link" href="/about">About Pixle</a>
     </footer>
   </div>;
