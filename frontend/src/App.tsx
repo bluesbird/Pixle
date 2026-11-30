@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
+import { AboutPage } from "./AboutPage";
 import {
   ApiError, gameSchema, normalize, pendingSchema, peopleSchema, request, statsSchema,
   type Game, type Pending, type Person, type Stats,
@@ -14,6 +15,8 @@ const LEGACY_THEME_KEY = "pixle.theme.v1";
 function message(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong. Please try again.";
 }
+
+const isAboutPage = window.location.pathname === "/about";
 
 export function App() {
   const [game, setGame] = useState<Game | null>(null);
@@ -167,7 +170,7 @@ export function App() {
     }
   }
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { if (!isAboutPage) void load(); }, []);
 
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return;
@@ -448,7 +451,7 @@ export function App() {
         </div>
       </div>
     </header>
-    <main>
+    {isAboutPage ? <AboutPage /> : <main>
       <section className="intro" aria-label="Daily photo mosaic">
         <div className="intro-row">
           <p className="eyebrow">The Daily Face Mosaic</p>
@@ -629,7 +632,7 @@ export function App() {
           </div>
         </section>
       </div>
-    </main>
+    </main>}
     {showHowTo && <div className="modal-backdrop" role="presentation" onClick={() => setShowHowTo(false)}>
       <section className="howto-modal" role="dialog" aria-modal="true" aria-labelledby="howto-title" onClick={(event) => event.stopPropagation()}>
         <h2 id="howto-title">How to play</h2>
@@ -648,8 +651,8 @@ export function App() {
       </section>
     </div>}
     <footer>
-      <span>A new face, every day</span>
-      <span className="footer-countdown" role="status" aria-live="polite">Next puzzle: {nextPuzzleCountdown}</span>
+      <span>A new face, every day · <span className="footer-countdown" role="status" aria-live="polite">Next in {nextPuzzleCountdown}</span></span>
+      <a className="about-link" href="/about">About Pixle</a>
     </footer>
   </div>;
 }
