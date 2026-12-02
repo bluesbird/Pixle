@@ -102,7 +102,7 @@ a { color: inherit; text-underline-offset: 4px; }
 .progress span, .progress button { height: 5px; flex: 1; background: #daddcf; border-radius: 4px; }
 .progress button { border: 0; padding: 0; min-height: 0; }
 .progress button[aria-pressed="true"] { box-shadow: 0 0 0 2px #314b38 inset; }
-.progress.finished { gap: 9px; margin-bottom: 14px; }
+.progress.finished { gap: 9px; margin-bottom: 25px; }
 .progress.finished button { height: 18px; border: 1px solid #95a088; border-radius: 6px; }
 .progress .used { background: #a97960; }
 .progress .correct { background: var(--correct-color); }
@@ -188,10 +188,11 @@ h3 { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; margin: 0 
 .feedback:empty { display: none; }
 .warning { font-size: 12px; color: #825728; }
 .answer { font-size: 22px; color: #42604a; margin: 12px 0 20px; }
-.score { font-size: 36px; letter-spacing: -1px; }
+.score { font-size: 28px; letter-spacing: -1px; }
+.result > h2 { font-size: 18px; font-weight: 500; letter-spacing: .2px; color: #61695b; margin: 0; }
 .result > p { font-size: 14px; line-height: 1.5; }
 .result .answer {
-  margin: 10px 0 18px;
+  margin: 0 0 18px;
   font-size: clamp(34px, 4.2vw, 48px);
   line-height: 1.04;
   letter-spacing: -1px;
@@ -245,6 +246,7 @@ footer { border-top: 1px solid #d9d9cc; margin-top: 20px; padding: 14px 0 18px; 
   form > p { margin-bottom: 14px; }
   .turn-actions { margin-top: 8px; }
   footer { margin-top: 32px; flex-wrap: wrap; }
+  .play-panel .eyebrow-button { margin: 15px 0 10px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   button { transition: background-color 120ms ease; }

@@ -537,7 +537,7 @@ export function App() {
             {finished ? <div className="result">
               <h2 ref={result} tabIndex={-1}>{game.mode === "daily" ? "Meet today's face." : "Meet this face."}</h2>
               <h3 className="answer">{game.answer}</h3>
-              {game.mode === "daily" && <p><strong className="score">{game.score}</strong> points <span className="muted">/ {game.max_attempts * 100}</span>{game.status === "won" ? <span className="muted"> · Solved in {game.attempts} {game.attempts === 1 ? "guess" : "guesses"}.</span> : null}</p>}
+              {game.mode === "daily" && <p><strong className="score">{game.score}</strong> points <span className="muted">/ {game.max_attempts * 100}</span></p>}
               {game.mode === "practice" && <button className="primary primary-compact" disabled={busy} onClick={() => void startPractice(currentPracticeMode)}>
                 Play next <span aria-hidden="true">&#8594;</span>
               </button>}
@@ -651,7 +651,7 @@ export function App() {
       </section>
     </div>}
     <footer>
-      <span>A new face, every day · <span className="footer-countdown" role="status" aria-live="polite">Next in {nextPuzzleCountdown.split(/(\d+)/).filter(Boolean).map((part, index) => /\d/.test(part) ? <b key={index}>{part}</b> : <span key={index} className="countdown-unit">{part}</span>)}</span></span>
+      <span className="footer-countdown" role="status" aria-live="polite">Next in {nextPuzzleCountdown.split(/(\d+)/).filter(Boolean).map((part, index) => /\d/.test(part) ? <b key={index}>{part}</b> : <span key={index} className="countdown-unit">{part}</span>)}</span>
       <a className="about-link" href="/about">About Pixle</a>
     </footer>
   </div>;
