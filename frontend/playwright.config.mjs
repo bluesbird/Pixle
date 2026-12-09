@@ -8,6 +8,8 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
+    // Plain functions from src/; no browser needed.
+    { name: "unit", testMatch: /.*\.unit\.ts$/ },
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
     { name: "mobile", use: { ...devices["iPhone 13"], defaultBrowserType: "chromium" } },
   ],

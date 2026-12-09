@@ -59,6 +59,7 @@ export const pendingSchema = z.discriminatedUnion("mode", [
   }),
 ]);
 export type Pending = z.infer<typeof pendingSchema>;
+export type PracticeKind = "random" | "mosaic";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -70,7 +71,7 @@ function wait(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export async function request<T>(path: string, schema: z.ZodType<T>, body?: unknown): Promise<T> {
+async function request<T>(path: string, schema: z.ZodType<T>, body?: unknown): Promise<T> {
   const isRead = body === undefined;
   const maxAttempts = isRead ? 3 : 1;
   let response: Response | null = null;
@@ -113,9 +114,33 @@ export async function request<T>(path: string, schema: z.ZodType<T>, body?: unkn
   return parsed.data;
 }
 
-export function normalize(value: string) {
-  return value.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+export function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : "Something went wrong. Please try again.";
 }
+
+const sessionSchema = z.object({ status: z.literal("ready") });
+
+/** The game endpoints. Writes are sent once; reads retry on network errors (see `request`). */
+export const gameApi = {
+  startSession: () => request("/api/session", sessionSchema, {}),
+  people: () => request("/api/people", peopleSchema),
+  stats: () => request("/api/stats/me", statsSchema),
+  daily: () => request("/api/puzzles/daily", gameSchema),
+  practice: (practiceId: string) => request(`/api/practice/${practiceId}`, gameSchema),
+  startPractice: (kind: PracticeKind) => request(`/api/practice/${kind}`, gameSchema, {}),
+  guess: (attempt: Pending) => request(
+    attempt.mode === "daily" ?
+      `/api/puzzles/${attempt.date}/guesses` :
+      `/api/practice/${attempt.practice_id}/guesses`,
+    gameSchema,
+    { guess: attempt.guess, request_id: attempt.request_id },
+  ),
+  skip: (game: Game, requestId: string) => request(
+    game.mode === "daily" ? `/api/puzzles/${game.date}/skip` : `/api/practice/${game.practice_id}/skip`,
+    gameSchema,
+    { request_id: requestId },
+  ),
+};
 
 export function shareText(game: Game) {
   if (game.status === "playing") throw new Error("Finish the puzzle before sharing");

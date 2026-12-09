@@ -258,37 +258,32 @@ test("broken mosaic can be retried and no-match suggestions are explained", asyn
   await expect(page.getByRole("combobox")).toHaveAttribute("aria-expanded", "false");
 });
 
-test("suggestions match prefixes in name parts and full names", async ({ page }) => {
+// The matching rules themselves are covered in game.unit.ts.
+test("suggestions follow the typed name and hide guessed people", async ({ page }) => {
   await mockApi(page);
   await openGame(page);
   const combobox = page.getByRole("combobox", { name: "Your guess" });
 
-  await combobox.fill("t");
-  await expect(page.getByRole("option", { name: "Tom Hanks" })).toBeVisible();
-
-  await combobox.fill("h");
-  await expect(page.getByRole("option", { name: "Tom Hanks" })).toBeVisible();
-
-  await combobox.fill("to");
-  await expect(page.getByRole("option", { name: "Tom Hanks" })).toBeVisible();
-
-  await combobox.fill("han");
-  await expect(page.getByRole("option", { name: "Tom Hanks" })).toBeVisible();
-
   await combobox.fill("albert e");
   await expect(page.getByRole("option", { name: "Albert Einstein" })).toBeVisible();
 
-  await combobox.fill("albert einstein");
-  await expect(page.getByRole("option", { name: "Albert Einstein" })).toBeVisible();
-
-  await combobox.fill("albert z");
-  await expect(page.getByRole("option", { name: "Albert Einstein" })).toHaveCount(0);
-
-  await combobox.fill("o");
-  await expect(page.getByRole("option", { name: "Tom Hanks" })).toHaveCount(0);
-
   await combobox.fill("ank");
+  await expect(page.getByRole("option")).toHaveCount(0);
+
+  await guess(page, "Tom Hanks");
+  await combobox.fill("t");
+  await expect(page.getByRole("option", { name: "Taylor Swift" })).toBeVisible();
   await expect(page.getByRole("option", { name: "Tom Hanks" })).toHaveCount(0);
+});
+
+test("a mouse click on a suggestion submits it", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Touch taps only fill the input");
+  await mockApi(page);
+  await openGame(page);
+  await page.getByRole("combobox", { name: "Your guess" }).fill("ade");
+  await page.getByRole("option", { name: "Adele" }).click();
+  await expect(page.getByRole("img", { name: /detail level 2/ })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Your guess" })).toHaveValue("");
 });
 
 test("dark mode toggles and persists across reloads", async ({ page }) => {
