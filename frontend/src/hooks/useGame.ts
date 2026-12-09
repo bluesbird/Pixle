@@ -3,8 +3,8 @@ import { ApiError, errorMessage, gameApi, type Game, type Person, type PracticeK
 import { createAttempt, hasGuessed, isFinished, normalize } from "../game";
 import { usePendingSubmission } from "./usePendingSubmission";
 
-/** Status codes after which a saved guess can never succeed and is dropped. */
-const FINAL_FAILURES = [401, 409, 422];
+/** Status codes after which a saved guess can never succeed and is dropped, e.g. an expired round (404). */
+const FINAL_FAILURES = [401, 404, 409, 422];
 
 /** Loads the current round and the player's record, and plays turns against the API. */
 export function useGame({ autoLoad }: { autoLoad: boolean }) {
@@ -39,7 +39,7 @@ export function useGame({ autoLoad }: { autoLoad: boolean }) {
         daily = await gameApi.daily();
         setGame(daily);
       } catch (failure) {
-        if (!(failure instanceof ApiError && failure.status === 404)) throw failure;
+        if (!(failure instanceof ApiError && failure.code === "puzzle_not_found")) throw failure;
         setGame(null);
         setError(errorMessage(failure));
       }
@@ -119,11 +119,15 @@ export function useGame({ autoLoad }: { autoLoad: boolean }) {
     await update(() => gameApi.startPractice(kind));
   }
 
+  /** Reloads the current round; an expired practice round falls back to today's puzzle. */
   async function refresh() {
     if (game?.mode === "practice" && game.practice_id) {
       const practiceId = game.practice_id;
-      await update(() => gameApi.practice(practiceId));
-      return;
+      let expired = false;
+      await update(() => gameApi.practice(practiceId), (failure) => {
+        expired = failure instanceof ApiError && failure.code === "practice_not_found";
+      });
+      if (!expired) return;
     }
     await load();
   }

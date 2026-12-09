@@ -123,6 +123,10 @@ created atomically with the terminal guess. Further guesses return 409.
 The answer and score appear only after this player's game is finished.
 Responses are not cacheable. Database errors are logged and return 503.
 
+Error responses carry a human-readable `detail` and a stable `code`, for example
+`{"detail": "Practice game not found", "code": "practice_not_found"}`. Clients
+should choose their messages by `code`; the codes are listed in `backend/errors.py`.
+
 Practice mode is unscored and does not update `/api/stats/me`. Random practice
 creates five authenticated pixelated images generated from the selected portrait
 at progressively finer block sizes. Mosaic practice reuses pre-generated

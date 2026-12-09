@@ -5,6 +5,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from prometheus_client import start_http_server
 from prometheus_fastapi_instrumentator import Instrumentator
@@ -13,6 +15,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from backend.daily import DailyService
 from backend.database import Puzzle, make_engine
+from backend.errors import ApiError, ErrorCode
 from backend.practice import PracticeService
 from backend.routes import register_routes
 from backend.services import (
@@ -66,10 +69,22 @@ def create_app(engine=None, today=None, secure_cookie=None):
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
 
+    @app.exception_handler(ApiError)
+    async def api_error(request: Request, error: ApiError):
+        return JSONResponse(status_code=error.status_code, content={"detail": error.detail, "code": error.code})
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, error: RequestValidationError):
+        return JSONResponse(status_code=422, content={
+            "detail": jsonable_encoder(error.errors()), "code": ErrorCode.INVALID_REQUEST,
+        })
+
     @app.exception_handler(SQLAlchemyError)
     async def database_error(request: Request, error):
         LOGGER.error("Database operation failed for %s", request.url.path, exc_info=error)
-        return JSONResponse(status_code=503, content={"detail": "Database temporarily unavailable"})
+        return JSONResponse(status_code=503, content={
+            "detail": "Database temporarily unavailable", "code": ErrorCode.DATABASE_UNAVAILABLE,
+        })
 
     register_routes(app, session_dependency, daily_service, practice_service)
     if metrics_port:

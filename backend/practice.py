@@ -3,7 +3,7 @@ import random
 from io import BytesIO
 from uuid import uuid4
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 from fastapi.responses import FileResponse
 from fastapi.responses import Response as RawResponse
 from PIL import Image
@@ -11,6 +11,7 @@ from sqlalchemy import select
 
 from backend.catalog import normalize_answer
 from backend.database import Person, Puzzle
+from backend.errors import ApiError, ErrorCode
 from backend.schemas import GameOutput, GuessOutput, LevelOutput
 from backend.services import portrait_url
 
@@ -27,7 +28,7 @@ class PracticeService:
     def require_practice(self, existing_player, practice_id):
         game = self.context.practice_games.get(practice_id)
         if not game or game["player_id"] != existing_player.token_hash:
-            raise HTTPException(404, "Practice game not found")
+            raise ApiError(404, ErrorCode.PRACTICE_NOT_FOUND, "Practice game not found")
         return game
 
     def practice_output(self, session, state):
@@ -54,13 +55,13 @@ class PracticeService:
         if excluded_target is not None:
             choices = [person_id for person_id in choices if person_id != excluded_target]
         if not choices:
-            raise HTTPException(503, "No people are available for practice")
+            raise ApiError(503, ErrorCode.PRACTICE_UNAVAILABLE, "No people are available for practice")
         target_id = random.choice(choices)
         practice_id = uuid4().hex
         puzzle_id = f"practice-{practice_id[:16]}"
         portrait = self.context.portraits.get(target_id)
         if portrait is None or not portrait.exists():
-            raise HTTPException(404, "Portrait not found")
+            raise ApiError(404, ErrorCode.IMAGE_NOT_FOUND, "Portrait not found")
         level_files = {}
         with Image.open(portrait) as original:
             source = original.convert("RGB").resize((768, 768), Image.Resampling.LANCZOS)
@@ -96,7 +97,7 @@ class PracticeService:
 
     def create_mosaic_practice(self, existing_player, source_puzzle):
         if source_puzzle is None:
-            raise HTTPException(404, "No mosaic puzzle is available for practice")
+            raise ApiError(404, ErrorCode.PRACTICE_UNAVAILABLE, "No mosaic puzzle is available for practice")
         if isinstance(source_puzzle, Puzzle):
             asset_id = source_puzzle.asset_id
             target_id = source_puzzle.target_id
@@ -182,19 +183,19 @@ class PracticeService:
         answer = normalize_answer(body.guess)
         candidates = [p for p in session.scalars(select(Person)) if answer in p.aliases]
         if len(candidates) != 1:
-            raise HTTPException(422, "Choose an unambiguous person from the catalogue")
+            raise ApiError(422, ErrorCode.UNKNOWN_PERSON, "Choose an unambiguous person from the catalogue")
         person = candidates[0]
         with self.context.practice_lock:
             state = self.require_practice(existing_player, practice_id)
             previous = state["requests"].get(str(body.request_id))
             if previous is not None:
                 if previous != person.id and previous != "__skip__":
-                    raise HTTPException(409, "Request ID was already used for a different guess")
+                    raise ApiError(409, ErrorCode.REQUEST_ID_REUSED, "Request ID was already used for a different guess")
                 return self.practice_output(session, state)
             if state["status"] != "playing":
-                raise HTTPException(409, "This practice game is already finished")
+                raise ApiError(409, ErrorCode.GAME_FINISHED, "This practice game is already finished")
             if any(guess.name == person.name for guess in state["guesses"]):
-                raise HTTPException(409, "This person has already been guessed")
+                raise ApiError(409, ErrorCode.ALREADY_GUESSED, "This person has already been guessed")
             state["attempts"] += 1
             correct = person.id == state["target_id"]
             state["guesses"].append(GuessOutput(
@@ -216,12 +217,12 @@ class PracticeService:
             if previous is not None:
                 return self.practice_output(session, state)
             if state["status"] != "playing":
-                raise HTTPException(409, "This practice game is already finished")
+                raise ApiError(409, ErrorCode.GAME_FINISHED, "This practice game is already finished")
             used = {normalize_answer(guess.name) for guess in state["guesses"]}
             candidates = [p for p in session.scalars(select(Person).order_by(Person.name))
                           if p.id != state["target_id"] and normalize_answer(p.name) not in used]
             if not candidates:
-                raise HTTPException(409, "No skip is possible in this state")
+                raise ApiError(409, ErrorCode.SKIP_UNAVAILABLE, "No skip is possible in this state")
             state["attempts"] += 1
             state["guesses"].append(GuessOutput(
                 attempt=state["attempts"], name="Skipped", correct=False
@@ -236,11 +237,11 @@ class PracticeService:
         with self.context.practice_lock:
             state = self.require_practice(existing_player, practice_id)
             if level < 1 or level > len(state["levels"]):
-                raise HTTPException(404, "Practice level not found")
+                raise ApiError(404, ErrorCode.IMAGE_NOT_FOUND, "Practice level not found")
             filename = f"level-{level:02d}.jpg"
             data = state["files"].get(filename)
             if data is None:
-                raise HTTPException(404, "Practice level not found")
+                raise ApiError(404, ErrorCode.IMAGE_NOT_FOUND, "Practice level not found")
         return RawResponse(content=data, media_type="image/jpeg")
 
     def practice_original(self, practice_id: str, request: Request, session):
@@ -248,8 +249,8 @@ class PracticeService:
         with self.context.practice_lock:
             state = self.require_practice(existing_player, practice_id)
         if state["status"] == "playing":
-            raise HTTPException(409, "Finish the practice game to view the original portrait")
+            raise ApiError(409, ErrorCode.GAME_NOT_FINISHED, "Finish the practice game to view the original portrait")
         path = self.context.portraits.get(state["target_id"])
         if path is None or not path.exists():
-            raise HTTPException(404, "Portrait not found")
+            raise ApiError(404, ErrorCode.IMAGE_NOT_FOUND, "Portrait not found")
         return FileResponse(path, media_type="image/jpeg")

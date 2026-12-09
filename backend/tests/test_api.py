@@ -245,6 +245,28 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.guess("BEYONCE").status_code, 409)
         self.assertEqual(self.client.get("/api/puzzles/daily").json()["attempts"], 1)
 
+    def assertError(self, response, status, code):
+        self.assertEqual((response.status_code, response.json().get("code")), (status, code), response.text)
+        self.assertIn("detail", response.json())
+
+    def test_errors_carry_machine_readable_codes(self):
+        with TestClient(self.app) as anonymous:
+            self.assertError(anonymous.get("/api/puzzles/daily"), 401, "session_required")
+        self.assertError(self.client.post(f"/api/puzzles/{DAY}/guesses", json={"guess": 42}), 422, "invalid_request")
+        self.assertError(self.guess("not-a-person"), 422, "unknown_person")
+        self.assertError(self.client.get("/api/practice/" + "0" * 32), 404, "practice_not_found")
+        self.assertError(self.client.get(f"/api/puzzles/{DAY + timedelta(days=1)}"), 404, "puzzle_not_found")
+        self.assertError(self.client.get(f"/api/puzzles/{DAY}/original"), 409, "game_not_finished")
+        request_id = str(uuid4())
+        self.guess("Adele", request_id)
+        self.assertError(self.guess("Beyonce", request_id), 409, "request_id_reused")
+        self.assertError(self.guess("Adele"), 409, "already_guessed")
+        self.guess("Albert Einstein")
+        self.assertError(self.guess("Beyonce"), 409, "game_finished")
+        self.today = DAY + timedelta(days=1)
+        self.assertError(self.client.post(f"/api/puzzles/{DAY}/skip", json={"request_id": str(uuid4())}),
+                         409, "not_todays_puzzle")
+
     def test_invalid_inputs_cannot_submit_score_or_consume_attempt(self):
         cases = [
             {"guess": "", "request_id": str(uuid4())},

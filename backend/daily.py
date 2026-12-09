@@ -4,13 +4,14 @@ import random
 import secrets
 from datetime import date
 
-from fastapi import HTTPException, Request, Response
+from fastapi import Request, Response
 from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from backend.catalog import PERSON_BYNAMES, normalize_answer
 from backend.database import Game, Guess, Person, Player, Puzzle, Result
+from backend.errors import ApiError, ErrorCode
 from backend.schemas import GameOutput, GuessOutput, LevelOutput, PersonOutput, StatisticsOutput
 from backend.services import COOKIE, ensure_catalogue_seeded, portrait_url
 
@@ -32,7 +33,7 @@ class DailyService:
 
     def puzzle_for(self, session, puzzle_date):
         if puzzle_date > self.context.current_date():
-            raise HTTPException(404, "Puzzle not available")
+            raise ApiError(404, ErrorCode.PUZZLE_NOT_FOUND, "Puzzle not available")
         puzzle = session.get(Puzzle, puzzle_date)
         if puzzle is None:
             ensure_catalogue_seeded(session, self.context, normalize_answer, PERSON_BYNAMES)
@@ -70,7 +71,7 @@ class DailyService:
                     session.info["created_auto_puzzle"] = True
                     puzzle = session.get(Puzzle, puzzle_date)
         if puzzle is None:
-            raise HTTPException(404, "No puzzle configured for this date")
+            raise ApiError(404, ErrorCode.PUZZLE_NOT_FOUND, "No puzzle configured for this date")
         return puzzle
 
     def game_output(self, session, puzzle, game):
@@ -135,7 +136,7 @@ class DailyService:
     def person_photo(self, person_id: str):
         path = self.context.portraits.get(person_id)
         if path is None or not path.exists():
-            raise HTTPException(404, "Portrait not found")
+            raise ApiError(404, ErrorCode.IMAGE_NOT_FOUND, "Portrait not found")
         return FileResponse(path, media_type="image/jpeg")
 
     def daily_original(self, puzzle_date: date, request: Request, session):
@@ -145,21 +146,21 @@ class DailyService:
             Game.player_id == existing_player.token_hash, Game.puzzle_date == puzzle_date
         ))
         if game is None or game.status == "playing":
-            raise HTTPException(409, "Finish the puzzle to view the original portrait")
+            raise ApiError(409, ErrorCode.GAME_NOT_FINISHED, "Finish the puzzle to view the original portrait")
         path = self.context.portraits.get(puzzle.target_id)
         if path is None or not path.exists():
-            raise HTTPException(404, "Portrait not found")
+            raise ApiError(404, ErrorCode.IMAGE_NOT_FOUND, "Portrait not found")
         return FileResponse(path, media_type="image/jpeg")
 
     def submit_guess(self, puzzle_date: date, body, request: Request, session):
         if puzzle_date != self.context.current_date():
-            raise HTTPException(409, "Guesses are accepted only for today's UTC puzzle")
+            raise ApiError(409, ErrorCode.NOT_TODAYS_PUZZLE, "Guesses are accepted only for today's UTC puzzle")
         existing_player = self.player(session, request, lock=True)
         puzzle = self.puzzle_for(session, puzzle_date)
         answer = normalize_answer(body.guess)
         candidates = [p for p in session.scalars(select(Person)) if answer in p.aliases]
         if len(candidates) != 1:
-            raise HTTPException(422, "Choose an unambiguous person from the catalogue")
+            raise ApiError(422, ErrorCode.UNKNOWN_PERSON, "Choose an unambiguous person from the catalogue")
         person = candidates[0]
         game = session.scalar(select(Game).where(
             Game.player_id == existing_player.token_hash, Game.puzzle_date == puzzle_date
@@ -174,13 +175,13 @@ class DailyService:
         ))
         if previous:
             if previous.person_id != person.id:
-                raise HTTPException(409, "Request ID was already used for a different guess")
+                raise ApiError(409, ErrorCode.REQUEST_ID_REUSED, "Request ID was already used for a different guess")
             return self.game_output(session, puzzle, game)
         if game.status != "playing":
-            raise HTTPException(409, "This puzzle is already finished")
+            raise ApiError(409, ErrorCode.GAME_FINISHED, "This puzzle is already finished")
         if session.scalar(select(Guess.id).where(
                 Guess.game_id == game.id, Guess.person_id == person.id)) is not None:
-            raise HTTPException(409, "This person has already been guessed")
+            raise ApiError(409, ErrorCode.ALREADY_GUESSED, "This person has already been guessed")
         game.attempts += 1
         session.add(Guess(game_id=game.id, request_id=str(body.request_id),
                           person_id=person.id, attempt=game.attempts))
@@ -199,7 +200,7 @@ class DailyService:
 
     def skip_guess(self, puzzle_date: date, body, request: Request, session):
         if puzzle_date != self.context.current_date():
-            raise HTTPException(409, "Guesses are accepted only for today's UTC puzzle")
+            raise ApiError(409, ErrorCode.NOT_TODAYS_PUZZLE, "Guesses are accepted only for today's UTC puzzle")
         existing_player = self.player(session, request, lock=True)
         puzzle = self.puzzle_for(session, puzzle_date)
         game = session.scalar(select(Game).where(
@@ -218,13 +219,13 @@ class DailyService:
         if previous:
             return self.game_output(session, puzzle, game)
         if game.status != "playing":
-            raise HTTPException(409, "This puzzle is already finished")
+            raise ApiError(409, ErrorCode.GAME_FINISHED, "This puzzle is already finished")
         guessed = select(Guess.person_id).where(Guess.game_id == game.id)
         person = session.scalar(select(Person).where(
             Person.id != puzzle.target_id, ~Person.id.in_(guessed)
         ).order_by(Person.name).limit(1))
         if person is None:
-            raise HTTPException(409, "No skip is possible in this state")
+            raise ApiError(409, ErrorCode.SKIP_UNAVAILABLE, "No skip is possible in this state")
         game.attempts += 1
         session.add(Guess(game_id=game.id, request_id=skip_key,
                           person_id=person.id, attempt=game.attempts))

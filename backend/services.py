@@ -6,11 +6,12 @@ from datetime import date
 from pathlib import Path
 from threading import Lock
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.database import Person, Player, Puzzle
+from backend.errors import ApiError, ErrorCode
 
 
 COOKIE = "pixle_session"
@@ -84,19 +85,19 @@ def session_dependency_factory(database):
 def player(session, request: Request, lock=False):
     token = request.cookies.get(COOKIE, "")
     if len(token) != 43:
-        raise HTTPException(401, "Create an anonymous session first")
+        raise ApiError(401, ErrorCode.SESSION_REQUIRED, "Create an anonymous session first")
     query = select(Player).where(Player.token_hash == hashlib.sha256(token.encode()).hexdigest())
     if lock:
         query = query.with_for_update()
     existing = session.scalar(query)
     if existing is None:
-        raise HTTPException(401, "Anonymous session is invalid")
+        raise ApiError(401, ErrorCode.SESSION_REQUIRED, "Anonymous session is invalid")
     return existing
 
 
 def portrait_url(context: AppContext, person_id):
     if person_id not in context.portraits:
-        raise HTTPException(404, "Portrait is not available")
+        raise ApiError(404, ErrorCode.IMAGE_NOT_FOUND, "Portrait is not available")
     return f"/api/people/{person_id}/photo"
 
 

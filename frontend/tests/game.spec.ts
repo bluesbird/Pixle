@@ -23,6 +23,7 @@ async function mockApi(page: Page, options: { empty?: boolean; commitAndDrop?: b
   const practiceTarget = "tom-hanks";
   let dropped = false;
   let failDaily = false;
+  let practiceExpired = false;
   const levels = [8, 12, 24, 48, 96].map((grid, index) => ({
     level: index + 1, grid, width: 768, height: 768, url: `/puzzles/${puzzleId}/level-0${index + 1}.jpg`,
   }));
@@ -74,7 +75,7 @@ async function mockApi(page: Page, options: { empty?: boolean; commitAndDrop?: b
       } });
     }
     if (url.pathname === "/api/puzzles/daily") {
-      if (options.empty) return route.fulfill({ status: 404, json: { detail: "No puzzle" } });
+      if (options.empty) return route.fulfill({ status: 404, json: { detail: "No puzzle", code: "puzzle_not_found" } });
       if (failDaily) return route.fulfill({ status: 503, json: { detail: "Unavailable" } });
       return route.fulfill({ json: current() });
     }
@@ -100,6 +101,9 @@ async function mockApi(page: Page, options: { empty?: boolean; commitAndDrop?: b
         original_image_url: undefined,
       } });
     }
+    if (practiceExpired && url.pathname.startsWith(`/api/practice/${practiceId}`)) {
+      return route.fulfill({ status: 404, json: { detail: "Practice game not found", code: "practice_not_found" } });
+    }
     if (url.pathname === `/api/practice/${practiceId}`) return route.fulfill({ json: practice() });
     if (url.pathname.endsWith("/skip")) {
       const body = route.request().postDataJSON() as { request_id: string };
@@ -123,9 +127,9 @@ async function mockApi(page: Page, options: { empty?: boolean; commitAndDrop?: b
       if (url.pathname === `/api/practice/${practiceId}/guesses`) {
         if (!practiceRequests.has(body.request_id)) {
           const person = people.find((p) => p.name.toLowerCase() === body.guess.toLowerCase());
-          if (!person) return route.fulfill({ status: 422, json: { detail: "Unknown" } });
+          if (!person) return route.fulfill({ status: 422, json: { detail: "Unknown", code: "unknown_person" } });
           if (practiceGuesses.some((g) => g.name === person.name)) {
-            return route.fulfill({ status: 409, json: { detail: "Duplicate" } });
+            return route.fulfill({ status: 409, json: { detail: "Duplicate", code: "already_guessed" } });
           }
           practiceGuesses.push({ attempt: practiceGuesses.length + 1, name: person.name, correct: person.id === practiceTarget });
           practiceRequests.set(body.request_id, body.guess);
@@ -134,9 +138,9 @@ async function mockApi(page: Page, options: { empty?: boolean; commitAndDrop?: b
       }
       if (!requests.has(body.request_id)) {
         const person = people.find((p) => p.name.toLowerCase() === body.guess.toLowerCase());
-        if (!person) return route.fulfill({ status: 422, json: { detail: "Unknown" } });
+        if (!person) return route.fulfill({ status: 422, json: { detail: "Unknown", code: "unknown_person" } });
         if (guesses.some((g) => g.name === person.name)) {
-          return route.fulfill({ status: 409, json: { detail: "Duplicate" } });
+          return route.fulfill({ status: 409, json: { detail: "Duplicate", code: "already_guessed" } });
         }
         guesses.push({ attempt: guesses.length + 1, name: person.name, correct: person.id === "albert-einstein" });
         requests.set(body.request_id, body.guess);
@@ -146,7 +150,11 @@ async function mockApi(page: Page, options: { empty?: boolean; commitAndDrop?: b
     }
     return route.fulfill({ status: 404 });
   });
-  return { submissions, guesses, setFailDaily: (value: boolean) => { failDaily = value; } };
+  return {
+    submissions, guesses,
+    setFailDaily: (value: boolean) => { failDaily = value; },
+    expirePractice: () => { practiceExpired = true; },
+  };
 }
 
 async function guess(page: Page, name: string) {
@@ -241,6 +249,19 @@ test("refresh failure preserves the current mosaic and guess history", async ({ 
   await expect(page.getByRole("img", { name: /detail level 2/ })).toBeVisible();
   await expect(page.getByText("Adele", { exact: true })).toBeVisible();
   await expect(page.getByRole("combobox")).toHaveValue("Unknown");
+});
+
+test("an expired practice round explains itself and refresh returns to the daily puzzle", async ({ page }) => {
+  const api = await mockApi(page);
+  await openGame(page);
+  await page.getByRole("button", { name: "Pixle practice" }).click();
+  await expect(page.getByText("Practice mode (unscored)")).toBeVisible();
+  api.expirePractice();
+  await guess(page, "Adele");
+  await expect(page.locator(".error-box[role='alert']")).toContainText("This practice round has expired");
+  await page.getByRole("button", { name: "Refresh progress" }).click();
+  await expect(page.getByText("DAILY / UTC")).toBeVisible();
+  await expect(page.locator(".error-box")).toHaveCount(0);
 });
 
 test("broken mosaic can be retried and no-match suggestions are explained", async ({ page }) => {

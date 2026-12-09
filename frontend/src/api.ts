@@ -61,9 +61,49 @@ export const pendingSchema = z.discriminatedUnion("mode", [
 export type Pending = z.infer<typeof pendingSchema>;
 export type PracticeKind = "random" | "mosaic";
 
+/** Messages for the codes in API error responses; see backend/errors.py. */
+const MESSAGES_BY_CODE: Partial<Record<string, string>> = {
+  session_required: "Your session is unavailable. Enable cookies or clear an expired Pixle session.",
+  invalid_request: "Choose a name from the suggestions and try again.",
+  unknown_person: "Choose a name from the suggestions and try again.",
+  puzzle_not_found: "No puzzle is available for today yet. Please check back soon.",
+  not_todays_puzzle: "A new daily puzzle has started. Refresh your progress to play it.",
+  practice_not_found: "This practice round has expired. Start a new one, or refresh to return to today's puzzle.",
+  practice_unavailable: "Practice is unavailable right now. Please try again later.",
+  game_finished: "This round is already finished. Refresh your progress to see the result.",
+  already_guessed: "You have already guessed this person. Try another name.",
+  request_id_reused: "This guess conflicts with your saved game. Refresh your progress before continuing.",
+  skip_unavailable: "Skipping is not possible right now. Make a guess instead.",
+};
+
+/** Fallbacks for responses without a known code, such as from a proxy. */
+const MESSAGES_BY_STATUS: Partial<Record<number, string>> = {
+  401: MESSAGES_BY_CODE.session_required,
+  404: "The requested game could not be found. Refresh your progress.",
+  409: MESSAGES_BY_CODE.request_id_reused,
+  422: MESSAGES_BY_CODE.invalid_request,
+};
+
+const UNAVAILABLE = "The game service is temporarily unavailable. Please try again.";
+const CONNECTION_LOST = "Connection interrupted. Your progress is safe. Please try again.";
+
+export function errorText(status: number, code?: string) {
+  return (code ? MESSAGES_BY_CODE[code] : undefined) ?? MESSAGES_BY_STATUS[status] ?? UNAVAILABLE;
+}
+
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(public status: number, message: string, public code?: string) {
     super(message);
+  }
+}
+
+async function errorCode(response: Response) {
+  try {
+    const body: unknown = await response.json();
+    return typeof body === "object" && body !== null && "code" in body && typeof body.code === "string" ?
+      body.code : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -88,20 +128,14 @@ async function request<T>(path: string, schema: z.ZodType<T>, body?: unknown): P
       });
       break;
     } catch {
-      if (attempt === maxAttempts) {
-        throw new ApiError(0, "Connection interrupted. Your progress is safe. Please try again.");
-      }
+      if (attempt === maxAttempts) throw new ApiError(0, CONNECTION_LOST);
       await wait(500 * attempt);
     }
   }
-  if (response === null) throw new ApiError(0, "Connection interrupted. Your progress is safe. Please try again.");
+  if (response === null) throw new ApiError(0, CONNECTION_LOST);
   if (!response.ok) {
-    throw new ApiError(response.status,
-      response.status === 401 ? "Your session is unavailable. Enable cookies or clear an expired Pixle session." :
-      response.status === 404 ? "No puzzle is available for today yet. Please check back soon." :
-      response.status === 409 ? "This guess conflicts with your saved game. Refresh your progress before continuing." :
-      response.status === 422 ? "Choose a name from the suggestions and try again." :
-      "The game service is temporarily unavailable. Please try again.");
+    const code = await errorCode(response);
+    throw new ApiError(response.status, errorText(response.status, code), code);
   }
   let payload: unknown;
   try {
@@ -141,10 +175,3 @@ export const gameApi = {
     { request_id: requestId },
   ),
 };
-
-export function shareText(game: Game) {
-  if (game.status === "playing") throw new Error("Finish the puzzle before sharing");
-  if (game.mode === "practice") throw new Error("Practice games are not shareable");
-  const blocks = game.guesses.map((guess) => guess.correct ? "\u{1f7e9}" : "\u{1f7e5}").join("");
-  return `Pixle ${game.date}\n${game.status === "won" ? game.attempts : "X"}/${game.max_attempts} | ${game.score ?? 0} points\n${blocks}\n${window.location.origin}`;
-}
