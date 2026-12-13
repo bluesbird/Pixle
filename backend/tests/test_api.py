@@ -21,7 +21,7 @@ from backend.app import create_app
 from backend.catalog import ROOT, configure_puzzle, normalize_answer
 from backend.database import Base, Game, Guess, Person, Player, Puzzle, Result, make_engine
 from backend.manage import alembic_config, migrate
-from backend.services import COOKIE
+from backend.services import COOKIE, load_context
 
 
 DAY = date(2026, 10, 28)
@@ -523,6 +523,35 @@ class ApiTests(unittest.TestCase):
                 session.scalar(select(func.count(Puzzle.date)).where(Puzzle.date == target_day)),
                 1,
             )
+
+
+class StartupVerificationTests(unittest.TestCase):
+    def root_with_one_target(self, target_id="albert-einstein"):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root)
+        (root / "people").mkdir()
+        shutil.copy(ROOT / "people" / "metadata.json", root / "people" / "metadata.json")
+        (root / "puzzles" / "private").mkdir(parents=True)
+        shutil.copy(ROOT / "puzzles" / "private" / f"{ASSET}.json", root / "puzzles" / "private")
+        shutil.copytree(ROOT / "puzzles" / "public" / ASSET, root / "puzzles" / "public" / ASSET)
+        (root / "puzzles" / "private" / "targets.json").write_text(
+            json.dumps({"schema_version": 1, "targets": {target_id: ASSET}}), encoding="utf-8")
+        return root
+
+    def test_startup_loads_the_verified_levels_of_each_target(self):
+        context = load_context(self.root_with_one_target(), lambda: DAY, False)
+        manifest = json.loads((ROOT / "puzzles" / "public" / ASSET / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(context.levels, {ASSET: manifest["levels"]})
+
+    def test_startup_refuses_a_changed_puzzle_file(self):
+        root = self.root_with_one_target()
+        (root / "puzzles" / "public" / ASSET / "level-01.jpg").write_bytes(b"not the generated image")
+        with self.assertRaisesRegex(ValueError, "hash mismatch"):
+            load_context(root, lambda: DAY, False)
+
+    def test_startup_refuses_a_target_map_that_points_at_another_person(self):
+        with self.assertRaisesRegex(ValueError, "does not show adele"):
+            load_context(self.root_with_one_target("adele"), lambda: DAY, False)
 
 
 class SkipMigrationTests(unittest.TestCase):

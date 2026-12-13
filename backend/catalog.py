@@ -43,9 +43,8 @@ def person_aliases(record):
     })
 
 
-def configure_puzzle(engine, puzzle_date, asset_id, puzzle_root=ROOT / "puzzles",
-                     metadata_path=ROOT / "people" / "metadata.json"):
-    """Import a reviewed offline puzzle; never accept answer data via HTTP."""
+def verified_levels(puzzle_root, asset_id):
+    """Checks a generated puzzle's public files against its private record; returns (private, levels)."""
     if not re.fullmatch(r"[a-f0-9]{24}", asset_id):
         raise ValueError("Asset ID must contain exactly 24 lowercase hexadecimal characters")
     private = json.loads((puzzle_root / "private" / f"{asset_id}.json").read_text(encoding="utf-8"))
@@ -75,7 +74,13 @@ def configure_puzzle(engine, puzzle_date, asset_id, puzzle_root=ROOT / "puzzles"
             raise ValueError(f"Asset hash mismatch: {filename}")
     if any(level["sha256"] != private["public_files"][level["file"]] for level in levels):
         raise ValueError("Level checksums do not match provenance")
+    return private, levels
 
+
+def configure_puzzle(engine, puzzle_date, asset_id, puzzle_root=ROOT / "puzzles",
+                     metadata_path=ROOT / "people" / "metadata.json"):
+    """Import a reviewed offline puzzle; never accept answer data via HTTP."""
+    private, levels = verified_levels(puzzle_root, asset_id)
     metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
     records = metadata["people"]
     if any(p["status"] != "downloaded" or p["visual_review"] != "contact-sheet-reviewed"

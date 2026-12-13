@@ -11,7 +11,7 @@ from PIL import Image
 from sqlalchemy import select
 
 from backend.catalog import resolve_person
-from backend.daily import finish_status, level_outputs, manifest_levels, visible_level
+from backend.daily import finish_status, level_outputs, visible_level
 from backend.database import Person, Puzzle
 from backend.errors import ApiError, ErrorCode
 from backend.schemas import GameOutput, GuessOutput, LevelOutput
@@ -126,7 +126,7 @@ class PracticeService:
 
     def create_mosaic_practice(self, existing_player, target_id, asset_id):
         practice_id = uuid4().hex
-        levels = level_outputs(asset_id, manifest_levels(self.context, asset_id))
+        levels = level_outputs(asset_id, self.context.levels[asset_id])
         game = PracticeGame(
             id=practice_id, player_id=existing_player.token_hash, target_id=target_id,
             puzzle_id=asset_id, levels=levels, credits_url=f"/puzzles/{asset_id}/credits.md",

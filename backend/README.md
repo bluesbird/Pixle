@@ -49,8 +49,10 @@ python -m backend.manage make-migration --message "add foo" --autogenerate
 
 Explicit puzzle configuration imports the private offline manifest and reviewed catalogue,
 verifies public asset hashes and provenance, and stores the target reference and
-ordered levels in PostgreSQL. At runtime, the API reads catalogue metadata,
-`puzzles\private\targets.json`, and public manifests for automatic assignment.
+ordered levels in PostgreSQL. At startup, the API reads catalogue metadata and
+`puzzles\private\targets.json`, and checks every target's public files against
+its private record the same way. It refuses to start on a mismatch, so automatic
+assignment only ever uses verified levels.
 Original portraits are used for pixelated practice and served through
 `/api/people/{person_id}/photo`; that route is public. The source directories
 are not mounted as static files.

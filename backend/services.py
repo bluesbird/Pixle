@@ -3,13 +3,14 @@ import json
 import os
 from dataclasses import dataclass, field
 from datetime import date
+from functools import cache
 from pathlib import Path
 
 from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.catalog import person_aliases
+from backend.catalog import person_aliases, verified_levels
 from backend.database import Person, Player, Puzzle
 from backend.errors import ApiError, ErrorCode
 
@@ -19,7 +20,6 @@ COOKIE = "pixle_session"
 
 @dataclass
 class AppContext:
-    root: Path
     current_date: object
     secure_cookie: bool
     portraits: dict[str, Path]
@@ -28,7 +28,7 @@ class AppContext:
     target_ids: list[str]
     cycle_seed: str
     cycle_start_date: date | None
-    levels_cache: dict[str, list[dict]] = field(default_factory=dict)
+    levels: dict[str, list[dict]]  # Asset ID to the verified manifest levels of each target's puzzle.
     cycle_cache: dict[int, list[str]] = field(default_factory=dict)
 
 
@@ -41,13 +41,25 @@ def resolve_secure_cookie(secure_cookie):
     return setting == "true"
 
 
-def load_context(root: Path, current_date, secure_cookie):
-    metadata_path = root / "people" / "metadata.json"
-    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+@cache
+def load_targets(root: Path):
+    """Reads the target map and verifies every target's puzzle files, once per process."""
     targets_path = root / "puzzles" / "private" / "targets.json"
     targets = json.loads(targets_path.read_text(encoding="utf-8"))["targets"]
     if not targets:
         raise ValueError("targets.json must contain at least one puzzle target")
+    levels = {}
+    for target_id, asset_id in targets.items():
+        private, levels[asset_id] = verified_levels(root / "puzzles", asset_id)
+        if private["target"]["id"] != target_id:
+            raise ValueError(f"Puzzle {asset_id} does not show {target_id}")
+    return targets, levels
+
+
+def load_context(root: Path, current_date, secure_cookie):
+    metadata_path = root / "people" / "metadata.json"
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    targets, levels = load_targets(root)
     image_directory = (root / "people" / metadata["image_directory"]).resolve()
     portraits = {
         person["id"]: (image_directory / person["filename"]).resolve()
@@ -56,7 +68,6 @@ def load_context(root: Path, current_date, secure_cookie):
     cycle_start_override = os.environ.get("PUZZLE_CYCLE_START_DATE")
     cycle_start_date = date.fromisoformat(cycle_start_override) if cycle_start_override else None
     return AppContext(
-        root=root,
         current_date=current_date,
         secure_cookie=secure_cookie,
         portraits=portraits,
@@ -65,6 +76,7 @@ def load_context(root: Path, current_date, secure_cookie):
         target_ids=sorted(targets),
         cycle_seed=os.environ.get("PUZZLE_CYCLE_SEED", "pixle-cycle-v1"),
         cycle_start_date=cycle_start_date,
+        levels=levels,
     )
 
 

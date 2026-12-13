@@ -1,5 +1,4 @@
 import hashlib
-import json
 import random
 import secrets
 from datetime import date
@@ -25,15 +24,6 @@ def level_outputs(puzzle_id, levels):
         )
         for entry in levels
     ]
-
-
-def manifest_levels(context, asset_id):
-    levels = context.levels_cache.get(asset_id)
-    if levels is None:
-        manifest_path = context.root / "puzzles" / "public" / asset_id / "manifest.json"
-        levels = json.loads(manifest_path.read_text(encoding="utf-8"))["levels"]
-        context.levels_cache[asset_id] = levels
-    return levels
 
 
 def scheduled_target(context, start, puzzle_date):
@@ -79,7 +69,7 @@ class DailyService:
             return None
         target_id = scheduled_target(self.context, start, puzzle_date)
         asset_id = self.context.targets[target_id]
-        levels = manifest_levels(self.context, asset_id)
+        levels = self.context.levels[asset_id]
         try:
             with session.begin_nested():
                 session.add(Puzzle(date=puzzle_date, asset_id=asset_id, target_id=target_id, levels=levels))

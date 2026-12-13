@@ -43,7 +43,13 @@ python tools\generate_all_mosaics.py --prune
 ```
 
 `--prune` removes stale puzzle outputs that no longer correspond to the current
-people set, while keeping newly generated versioned outputs.
+people set, while keeping newly generated versioned outputs. The deploy mirrors
+`public` to the server, so the old folders disappear there too. Today's puzzle
+was already assigned to an old folder, so its images break until midnight UTC:
+deploy a regeneration shortly before midnight UTC.
+
+The API checks every target's files against its private record when it starts
+and refuses to start on a mismatch.
 
 ## Output boundary
 
