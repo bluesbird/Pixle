@@ -4,8 +4,6 @@ import os
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
-from threading import Lock
-from typing import TYPE_CHECKING
 
 from fastapi import Request
 from sqlalchemy import select
@@ -14,9 +12,6 @@ from sqlalchemy.orm import Session
 from backend.catalog import person_aliases
 from backend.database import Person, Player, Puzzle
 from backend.errors import ApiError, ErrorCode
-
-if TYPE_CHECKING:
-    from backend.practice import PracticeGame
 
 
 COOKIE = "pixle_session"
@@ -35,8 +30,6 @@ class AppContext:
     cycle_start_date: date | None
     levels_cache: dict[str, list[dict]] = field(default_factory=dict)
     cycle_cache: dict[int, list[str]] = field(default_factory=dict)
-    practice_games: dict[str, "PracticeGame"] = field(default_factory=dict)
-    practice_lock: Lock = field(default_factory=Lock)
 
 
 def resolve_secure_cookie(secure_cookie):

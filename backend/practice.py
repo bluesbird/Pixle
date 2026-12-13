@@ -2,6 +2,7 @@ import json
 import random
 from dataclasses import dataclass, field
 from io import BytesIO
+from threading import Lock
 from uuid import uuid4
 
 from fastapi import Request
@@ -40,9 +41,11 @@ class PracticeGame:
 class PracticeService:
     def __init__(self, context):
         self.context = context
+        self.games: dict[str, PracticeGame] = {}
+        self.lock = Lock()
 
     def require_practice(self, existing_player, practice_id):
-        game = self.context.practice_games.get(practice_id)
+        game = self.games.get(practice_id)
         if not game or game.player_id != existing_player.token_hash:
             raise ApiError(404, ErrorCode.PRACTICE_NOT_FOUND, "Practice game not found")
         return game
@@ -101,8 +104,8 @@ class PracticeService:
             credits_url=f"/puzzles/{source_puzzle.asset_id}/credits.md" if source_puzzle else "/api/people",
             files=level_files,
         )
-        with self.context.practice_lock:
-            self.context.practice_games[practice_id] = game
+        with self.lock:
+            self.games[practice_id] = game
         return game
 
     def create_mosaic_practice(self, existing_player, source_puzzle):
@@ -117,8 +120,8 @@ class PracticeService:
             id=practice_id, player_id=existing_player.token_hash, target_id=target_id,
             puzzle_id=asset_id, levels=levels, credits_url=f"/puzzles/{asset_id}/credits.md",
         )
-        with self.context.practice_lock:
-            self.context.practice_games[practice_id] = game
+        with self.lock:
+            self.games[practice_id] = game
         return game
 
     def offline_mosaic_sources(self, session):
@@ -171,7 +174,7 @@ class PracticeService:
 
     def get_practice(self, practice_id: str, request: Request, session):
         existing_player = player(session, request)
-        with self.context.practice_lock:
+        with self.lock:
             state = self.require_practice(existing_player, practice_id)
         return self.practice_output(session, state)
 
@@ -182,7 +185,7 @@ class PracticeService:
         if len(candidates) != 1:
             raise ApiError(422, ErrorCode.UNKNOWN_PERSON, "Choose an unambiguous person from the catalogue")
         person = candidates[0]
-        with self.context.practice_lock:
+        with self.lock:
             state = self.require_practice(existing_player, practice_id)
             request_id = str(body.request_id)
             if request_id in state.requests:
@@ -208,7 +211,7 @@ class PracticeService:
 
     def skip_practice_guess(self, practice_id: str, body, request: Request, session):
         existing_player = player(session, request)
-        with self.context.practice_lock:
+        with self.lock:
             state = self.require_practice(existing_player, practice_id)
             request_id = str(body.request_id)
             if request_id in state.requests:
@@ -231,7 +234,7 @@ class PracticeService:
 
     def practice_level(self, practice_id: str, level: int, request: Request, session):
         existing_player = player(session, request)
-        with self.context.practice_lock:
+        with self.lock:
             state = self.require_practice(existing_player, practice_id)
             if level < 1 or level > len(state.levels):
                 raise ApiError(404, ErrorCode.IMAGE_NOT_FOUND, "Practice level not found")
@@ -243,7 +246,7 @@ class PracticeService:
 
     def practice_original(self, practice_id: str, request: Request, session):
         existing_player = player(session, request)
-        with self.context.practice_lock:
+        with self.lock:
             state = self.require_practice(existing_player, practice_id)
         if state.status == "playing":
             raise ApiError(409, ErrorCode.GAME_NOT_FINISHED, "Finish the practice game to view the original portrait")
