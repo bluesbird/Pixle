@@ -133,14 +133,12 @@ class ApiTests(unittest.TestCase):
                          {"played": 1, "won": 1, "total_score": 400})
         self.assertEqual(self.guess("Adele").status_code, 409)
         self.assertTrue(body["original_image_url"].startswith("/api/people/"))
-        self.assertEqual(self.client.get(f"/api/puzzles/{DAY}/original").status_code, 200)
 
     def test_original_image_is_hidden_until_finish(self):
         initial = self.client.get("/api/puzzles/daily").json()
         self.assertNotIn("original_image_url", initial)
-        self.assertEqual(self.client.get(f"/api/puzzles/{DAY}/original").status_code, 409)
-        self.guess("Albert Einstein")
-        self.assertEqual(self.client.get(f"/api/puzzles/{DAY}/original").status_code, 200)
+        finished = self.guess("Albert Einstein").json()
+        self.assertEqual(self.client.get(finished["original_image_url"]).status_code, 200)
 
     def test_practice_round_is_unscored_and_separate_from_daily_stats(self):
         practice = self.client.post("/api/practice/random").json()
@@ -152,7 +150,7 @@ class ApiTests(unittest.TestCase):
                             for level in practice["levels"]))
         self.assertEqual(self.client.get(practice["levels"][0]["url"]).status_code, 200)
         self.assertEqual(self.client.get("/api/practice/" + practice["practice_id"]).status_code, 200)
-        self.assertEqual(self.client.get("/api/practice/" + practice["practice_id"] + "/original").status_code, 409)
+        self.assertNotIn("original_image_url", practice)
         body = practice
         for person in self.client.get("/api/people").json():
             if body["status"] != "playing":
@@ -164,8 +162,7 @@ class ApiTests(unittest.TestCase):
                 break
         self.assertIn(body["status"], ("won", "lost"))
         self.assertNotIn("score", body)
-        self.assertIn("original_image_url", body)
-        self.assertEqual(self.client.get("/api/practice/" + practice["practice_id"] + "/original").status_code, 200)
+        self.assertEqual(self.client.get(body["original_image_url"]).status_code, 200)
         self.assertEqual(self.client.get("/api/stats/me").json(),
                          {"played": 0, "won": 0, "total_score": 0})
 
@@ -302,7 +299,6 @@ class ApiTests(unittest.TestCase):
         self.assertError(self.guess("not-a-person"), 422, "unknown_person")
         self.assertError(self.client.get("/api/practice/" + "0" * 32), 404, "practice_not_found")
         self.assertError(self.client.get(f"/api/puzzles/{DAY + timedelta(days=1)}"), 404, "puzzle_not_found")
-        self.assertError(self.client.get(f"/api/puzzles/{DAY}/original"), 409, "game_not_finished")
         request_id = str(uuid4())
         self.guess("Adele", request_id)
         self.assertError(self.guess("Beyonce", request_id), 409, "request_id_reused")

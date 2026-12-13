@@ -32,10 +32,6 @@ def register_routes(app, session_dependency, daily_service, practice_service):
     def puzzle(puzzle_date: date, request: Request, session=Depends(session_dependency)):
         return daily_service.retrieve(puzzle_date, request, session)
 
-    @app.get("/api/puzzles/{puzzle_date}/original")
-    def daily_original(puzzle_date: date, request: Request, session=Depends(session_dependency)):
-        return daily_service.daily_original(puzzle_date, request, session)
-
     @app.post("/api/puzzles/{puzzle_date}/guesses", response_model=GameOutput,
               response_model_exclude_none=True)
     def submit_guess(puzzle_date: date, body: GuessInput, request: Request, session=Depends(session_dependency)):
@@ -69,10 +65,6 @@ def register_routes(app, session_dependency, daily_service, practice_service):
     @app.get("/api/practice/{practice_id}/level-{level}.jpg")
     def practice_level(practice_id: str, level: int, request: Request, session=Depends(session_dependency)):
         return practice_service.practice_level(practice_id, level, request, session)
-
-    @app.get("/api/practice/{practice_id}/original")
-    def practice_original(practice_id: str, request: Request, session=Depends(session_dependency)):
-        return practice_service.practice_original(practice_id, request, session)
 
     @app.get("/api/stats/me", response_model=StatisticsOutput)
     def statistics(request: Request, session=Depends(session_dependency)):

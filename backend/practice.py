@@ -5,7 +5,6 @@ from threading import Lock
 from uuid import uuid4
 
 from fastapi import Request
-from fastapi.responses import FileResponse
 from fastapi.responses import Response as RawResponse
 from PIL import Image
 from sqlalchemy import select
@@ -198,14 +197,3 @@ class PracticeService:
             if data is None:
                 raise ApiError(404, ErrorCode.IMAGE_NOT_FOUND, "Practice level not found")
         return RawResponse(content=data, media_type="image/jpeg")
-
-    def practice_original(self, practice_id: str, request: Request, session):
-        existing_player = player(session, request)
-        with self.lock:
-            state = self.require_practice(existing_player, practice_id)
-        if state.status == "playing":
-            raise ApiError(409, ErrorCode.GAME_NOT_FINISHED, "Finish the practice game to view the original portrait")
-        path = self.context.portraits.get(state.target_id)
-        if path is None or not path.exists():
-            raise ApiError(404, ErrorCode.IMAGE_NOT_FOUND, "Portrait not found")
-        return FileResponse(path, media_type="image/jpeg")

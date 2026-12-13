@@ -70,7 +70,6 @@ are not mounted as static files.
 | `GET /api/people/{person_id}/photo` | Public original portrait by person ID |
 | `GET /api/puzzles/daily` | Today's puzzle and this player's persisted progress |
 | `GET /api/puzzles/YYYY-MM-DD` | Available puzzle and this player's progress |
-| `GET /api/puzzles/YYYY-MM-DD/original` | Daily original portrait, requiring a completed game |
 | `POST /api/puzzles/YYYY-MM-DD/guesses` | Validate a guess and advance the game |
 | `POST /api/puzzles/YYYY-MM-DD/skip` | Consume one attempt and reveal the next level |
 | `POST /api/practice/random` | Start an unscored pixelated portrait round |
@@ -79,7 +78,6 @@ are not mounted as static files.
 | `POST /api/practice/{practice_id}/guesses` | Submit a practice guess |
 | `POST /api/practice/{practice_id}/skip` | Skip to the next practice level |
 | `GET /api/practice/{practice_id}/level-{n}.jpg` | Authenticated practice mosaic image |
-| `GET /api/practice/{practice_id}/original` | Practice original portrait, requiring a completed game |
 | `GET /api/stats/me` | Completed games, wins, total score for this session |
 
 Puzzle, guess, and stats routes require the session cookie. Session creation

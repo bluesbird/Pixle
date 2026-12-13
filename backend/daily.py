@@ -153,19 +153,6 @@ class DailyService:
             raise ApiError(404, ErrorCode.IMAGE_NOT_FOUND, "Portrait not found")
         return FileResponse(path, media_type="image/jpeg")
 
-    def daily_original(self, puzzle_date: date, request: Request, session):
-        existing_player = player(session, request)
-        puzzle = self.puzzle_for(session, puzzle_date)
-        game = session.scalar(select(Game).where(
-            Game.player_id == existing_player.token_hash, Game.puzzle_date == puzzle_date
-        ))
-        if game is None or game.status == "playing":
-            raise ApiError(409, ErrorCode.GAME_NOT_FINISHED, "Finish the puzzle to view the original portrait")
-        path = self.context.portraits.get(puzzle.target_id)
-        if path is None or not path.exists():
-            raise ApiError(404, ErrorCode.IMAGE_NOT_FOUND, "Portrait not found")
-        return FileResponse(path, media_type="image/jpeg")
-
     def submit_guess(self, puzzle_date: date, body, request: Request, session):
         if puzzle_date != self.context.current_date():
             raise ApiError(409, ErrorCode.NOT_TODAYS_PUZZLE, "Guesses are accepted only for today's UTC puzzle")

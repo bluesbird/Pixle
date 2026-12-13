@@ -15,7 +15,6 @@ class ErrorCode(StrEnum):
     PRACTICE_UNAVAILABLE = "practice_unavailable"
     IMAGE_NOT_FOUND = "image_not_found"
     GAME_FINISHED = "game_finished"
-    GAME_NOT_FINISHED = "game_not_finished"
     ALREADY_GUESSED = "already_guessed"
     REQUEST_ID_REUSED = "request_id_reused"
     SKIP_UNAVAILABLE = "skip_unavailable"
