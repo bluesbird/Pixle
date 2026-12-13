@@ -1,5 +1,6 @@
 import json
 import random
+from dataclasses import dataclass, field
 from io import BytesIO
 from uuid import uuid4
 
@@ -20,33 +21,49 @@ from backend.services import player, portrait_url
 PRACTICE_GRIDS = (8, 12, 24, 48, 96)
 
 
+@dataclass
+class PracticeGame:
+    id: str
+    player_id: str
+    target_id: str
+    puzzle_id: str
+    levels: list[LevelOutput]
+    credits_url: str
+    files: dict[str, bytes] = field(default_factory=dict)
+    status: str = "playing"
+    attempts: int = 0
+    guesses: list[GuessOutput] = field(default_factory=list)
+    # Request ID to the guessed person's ID, or None for a skip.
+    requests: dict[str, str | None] = field(default_factory=dict)
+
+
 class PracticeService:
     def __init__(self, context):
         self.context = context
 
     def require_practice(self, existing_player, practice_id):
         game = self.context.practice_games.get(practice_id)
-        if not game or game["player_id"] != existing_player.token_hash:
+        if not game or game.player_id != existing_player.token_hash:
             raise ApiError(404, ErrorCode.PRACTICE_NOT_FOUND, "Practice game not found")
         return game
 
     def practice_output(self, session, state):
-        level_index = state["attempts"] if state["status"] == "playing" else max(0, state["attempts"] - 1)
-        level = state["levels"][min(level_index, len(state["levels"]) - 1)]
+        level_index = state.attempts if state.status == "playing" else max(0, state.attempts - 1)
+        level = state.levels[min(level_index, len(state.levels) - 1)]
         return GameOutput(
             date=self.context.current_date(),
-            puzzle_id=state["puzzle_id"],
+            puzzle_id=state.puzzle_id,
             mode="practice",
-            practice_id=state["id"],
-            status=state["status"],
-            attempts=state["attempts"],
-            max_attempts=len(state["levels"]),
+            practice_id=state.id,
+            status=state.status,
+            attempts=state.attempts,
+            max_attempts=len(state.levels),
             level=level,
-            levels=state["levels"],
-            guesses=state["guesses"],
-            credits_url=state["credits_url"],
-            original_image_url=portrait_url(self.context, state["target_id"]) if state["status"] != "playing" else None,
-            answer=session.get(Person, state["target_id"]).name if state["status"] != "playing" else None,
+            levels=state.levels,
+            guesses=state.guesses,
+            credits_url=state.credits_url,
+            original_image_url=portrait_url(self.context, state.target_id) if state.status != "playing" else None,
+            answer=session.get(Person, state.target_id).name if state.status != "playing" else None,
         )
 
     def create_random_practice(self, session, existing_player, source_puzzle, excluded_target):
@@ -78,21 +95,15 @@ class PracticeService:
             )
             for index, grid in enumerate(PRACTICE_GRIDS, start=1)
         ]
+        game = PracticeGame(
+            id=practice_id, player_id=existing_player.token_hash, target_id=target_id,
+            puzzle_id=puzzle_id, levels=levels,
+            credits_url=f"/puzzles/{source_puzzle.asset_id}/credits.md" if source_puzzle else "/api/people",
+            files=level_files,
+        )
         with self.context.practice_lock:
-            self.context.practice_games[practice_id] = {
-                "id": practice_id,
-                "player_id": existing_player.token_hash,
-                "target_id": target_id,
-                "puzzle_id": puzzle_id,
-                "status": "playing",
-                "attempts": 0,
-                "levels": levels,
-                "guesses": [],
-                "credits_url": f"/puzzles/{source_puzzle.asset_id}/credits.md" if source_puzzle else "/api/people",
-                "requests": {},
-                "files": level_files,
-            }
-            return self.context.practice_games[practice_id]
+            self.context.practice_games[practice_id] = game
+        return game
 
     def create_mosaic_practice(self, existing_player, source_puzzle):
         if source_puzzle is None:
@@ -102,21 +113,13 @@ class PracticeService:
         levels = source_puzzle["levels"]
         practice_id = uuid4().hex
         levels = level_outputs(asset_id, levels)
+        game = PracticeGame(
+            id=practice_id, player_id=existing_player.token_hash, target_id=target_id,
+            puzzle_id=asset_id, levels=levels, credits_url=f"/puzzles/{asset_id}/credits.md",
+        )
         with self.context.practice_lock:
-            self.context.practice_games[practice_id] = {
-                "id": practice_id,
-                "player_id": existing_player.token_hash,
-                "target_id": target_id,
-                "puzzle_id": asset_id,
-                "status": "playing",
-                "attempts": 0,
-                "levels": levels,
-                "guesses": [],
-                "credits_url": f"/puzzles/{asset_id}/credits.md",
-                "requests": {},
-                "files": {},
-            }
-            return self.context.practice_games[practice_id]
+            self.context.practice_games[practice_id] = game
+        return game
 
     def offline_mosaic_sources(self, session):
         sources = []
@@ -181,25 +184,26 @@ class PracticeService:
         person = candidates[0]
         with self.context.practice_lock:
             state = self.require_practice(existing_player, practice_id)
-            previous = state["requests"].get(str(body.request_id))
-            if previous is not None:
-                if previous != person.id and previous != "__skip__":
+            request_id = str(body.request_id)
+            if request_id in state.requests:
+                previous = state.requests[request_id]
+                if previous is not None and previous != person.id:
                     raise ApiError(409, ErrorCode.REQUEST_ID_REUSED, "Request ID was already used for a different guess")
                 return self.practice_output(session, state)
-            if state["status"] != "playing":
+            if state.status != "playing":
                 raise ApiError(409, ErrorCode.GAME_FINISHED, "This practice game is already finished")
-            if any(guess.name == person.name for guess in state["guesses"]):
+            if any(guess.name == person.name for guess in state.guesses):
                 raise ApiError(409, ErrorCode.ALREADY_GUESSED, "This person has already been guessed")
-            state["attempts"] += 1
-            correct = person.id == state["target_id"]
-            state["guesses"].append(GuessOutput(
-                attempt=state["attempts"], name=person.name, correct=correct
+            state.attempts += 1
+            correct = person.id == state.target_id
+            state.guesses.append(GuessOutput(
+                attempt=state.attempts, name=person.name, correct=correct
             ))
-            state["requests"][str(body.request_id)] = person.id
+            state.requests[request_id] = person.id
             if correct:
-                state["status"] = "won"
-            elif state["attempts"] >= len(state["levels"]):
-                state["status"] = "lost"
+                state.status = "won"
+            elif state.attempts >= len(state.levels):
+                state.status = "lost"
         return self.practice_output(session, state)
 
     def skip_practice_guess(self, practice_id: str, body, request: Request, session):
@@ -207,33 +211,32 @@ class PracticeService:
         with self.context.practice_lock:
             state = self.require_practice(existing_player, practice_id)
             request_id = str(body.request_id)
-            previous = state["requests"].get(request_id)
-            if previous is not None:
+            if request_id in state.requests:
                 return self.practice_output(session, state)
-            if state["status"] != "playing":
+            if state.status != "playing":
                 raise ApiError(409, ErrorCode.GAME_FINISHED, "This practice game is already finished")
-            used = {normalize_answer(guess.name) for guess in state["guesses"]}
+            used = {normalize_answer(guess.name) for guess in state.guesses}
             candidates = [p for p in session.scalars(select(Person).order_by(Person.name))
-                          if p.id != state["target_id"] and normalize_answer(p.name) not in used]
+                          if p.id != state.target_id and normalize_answer(p.name) not in used]
             if not candidates:
                 raise ApiError(409, ErrorCode.SKIP_UNAVAILABLE, "No skip is possible in this state")
-            state["attempts"] += 1
-            state["guesses"].append(GuessOutput(
-                attempt=state["attempts"], name="Skipped", correct=False
+            state.attempts += 1
+            state.guesses.append(GuessOutput(
+                attempt=state.attempts, name="Skipped", correct=False
             ))
-            state["requests"][request_id] = "__skip__"
-            if state["attempts"] >= len(state["levels"]):
-                state["status"] = "lost"
+            state.requests[request_id] = None
+            if state.attempts >= len(state.levels):
+                state.status = "lost"
         return self.practice_output(session, state)
 
     def practice_level(self, practice_id: str, level: int, request: Request, session):
         existing_player = player(session, request)
         with self.context.practice_lock:
             state = self.require_practice(existing_player, practice_id)
-            if level < 1 or level > len(state["levels"]):
+            if level < 1 or level > len(state.levels):
                 raise ApiError(404, ErrorCode.IMAGE_NOT_FOUND, "Practice level not found")
             filename = f"level-{level:02d}.jpg"
-            data = state["files"].get(filename)
+            data = state.files.get(filename)
             if data is None:
                 raise ApiError(404, ErrorCode.IMAGE_NOT_FOUND, "Practice level not found")
         return RawResponse(content=data, media_type="image/jpeg")
@@ -242,9 +245,9 @@ class PracticeService:
         existing_player = player(session, request)
         with self.context.practice_lock:
             state = self.require_practice(existing_player, practice_id)
-        if state["status"] == "playing":
+        if state.status == "playing":
             raise ApiError(409, ErrorCode.GAME_NOT_FINISHED, "Finish the practice game to view the original portrait")
-        path = self.context.portraits.get(state["target_id"])
+        path = self.context.portraits.get(state.target_id)
         if path is None or not path.exists():
             raise ApiError(404, ErrorCode.IMAGE_NOT_FOUND, "Portrait not found")
         return FileResponse(path, media_type="image/jpeg")

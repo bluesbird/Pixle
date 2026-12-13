@@ -240,6 +240,17 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(body["status"], "lost")
         self.assertNotIn("score", body)
 
+    def test_practice_replays_return_the_recorded_turn(self):
+        practice_id = self.client.post("/api/practice/random").json()["practice_id"]
+        skip_id, guess_id = str(uuid4()), str(uuid4())
+        skipped = self.practice_skip(practice_id, skip_id).json()
+        self.assertEqual(self.practice_skip(practice_id, skip_id).json(), skipped)
+        self.assertEqual(self.practice_guess(practice_id, "Adele", skip_id).json(), skipped)
+        guessed = self.practice_guess(practice_id, "Adele", guess_id).json()
+        self.assertEqual(guessed["attempts"], 2)
+        self.assertEqual(self.practice_guess(practice_id, "Adele", guess_id).json(), guessed)
+        self.assertError(self.practice_guess(practice_id, "Beyonce", guess_id), 409, "request_id_reused")
+
     def test_first_and_last_guess_scoring(self):
         self.assertEqual(self.guess("albert-einstein").json()["score"], 500)
         with TestClient(self.app) as other:
