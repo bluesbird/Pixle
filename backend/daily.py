@@ -36,6 +36,17 @@ def manifest_levels(context, asset_id):
     return levels
 
 
+def scheduled_target(context, start, puzzle_date):
+    """The target for a date in the shuffled cycles of all targets that begin on `start`."""
+    cycle, index = divmod((puzzle_date - start).days, len(context.target_ids))
+    order = context.cycle_cache.get(cycle)
+    if order is None:
+        order = context.target_ids.copy()
+        random.Random(f"{context.cycle_seed}:{cycle}").shuffle(order)
+        context.cycle_cache[cycle] = order
+    return order[index]
+
+
 def visible_level(levels, attempts, status):
     index = attempts if status == "playing" else max(0, attempts - 1)
     return levels[min(index, len(levels) - 1)]
@@ -54,39 +65,30 @@ class DailyService:
     def puzzle_for(self, session, puzzle_date):
         if puzzle_date > self.context.current_date():
             raise ApiError(404, ErrorCode.PUZZLE_NOT_FOUND, "Puzzle not available")
-        puzzle = session.get(Puzzle, puzzle_date)
-        if puzzle is None:
-            ensure_catalogue_seeded(session, self.context)
-            start = self.context.cycle_start_date or session.scalar(select(func.min(Puzzle.date)))
-            if start is None:
-                start = puzzle_date
-            if puzzle_date >= start:
-                offset = (puzzle_date - start).days
-                cycle, index = divmod(offset, len(self.context.target_ids))
-                order = self.context.cycle_cache.get(cycle)
-                if order is None:
-                    order = self.context.target_ids.copy()
-                    random.Random(f"{self.context.cycle_seed}:{cycle}").shuffle(order)
-                    self.context.cycle_cache[cycle] = order
-                target_id = order[index]
-                asset_id = self.context.targets[target_id]
-                levels = manifest_levels(self.context, asset_id)
-                try:
-                    with session.begin_nested():
-                        session.add(Puzzle(
-                            date=puzzle_date, asset_id=asset_id, target_id=target_id, levels=levels
-                        ))
-                        session.flush()
-                except IntegrityError:
-                    puzzle = session.get(Puzzle, puzzle_date)
-                    if puzzle is None:
-                        raise
-                else:
-                    session.info["created_auto_puzzle"] = True
-                    puzzle = session.get(Puzzle, puzzle_date)
+        puzzle = session.get(Puzzle, puzzle_date) or self.create_scheduled_puzzle(session, puzzle_date)
         if puzzle is None:
             raise ApiError(404, ErrorCode.PUZZLE_NOT_FOUND, "No puzzle configured for this date")
         return puzzle
+
+    def create_scheduled_puzzle(self, session, puzzle_date):
+        """Inserts the scheduled puzzle for a date, or returns None before the first cycle starts."""
+        ensure_catalogue_seeded(session, self.context)
+        start = (self.context.cycle_start_date or session.scalar(select(func.min(Puzzle.date)))
+                 or puzzle_date)
+        if puzzle_date < start:
+            return None
+        target_id = scheduled_target(self.context, start, puzzle_date)
+        asset_id = self.context.targets[target_id]
+        levels = manifest_levels(self.context, asset_id)
+        try:
+            with session.begin_nested():
+                session.add(Puzzle(date=puzzle_date, asset_id=asset_id, target_id=target_id, levels=levels))
+                session.flush()
+        except IntegrityError:
+            # Another request inserted the same date first.
+            if session.get(Puzzle, puzzle_date) is None:
+                raise
+        return session.get(Puzzle, puzzle_date)
 
     def game_output(self, session, puzzle, game):
         attempts = game.attempts if game else 0
@@ -125,8 +127,7 @@ class DailyService:
             Game.player_id == existing_player.token_hash, Game.puzzle_date == puzzle_date
         ))
         output = self.game_output(session, puzzle, game)
-        if session.info.pop("created_auto_puzzle", False):
-            session.commit()
+        session.commit()
         return output
 
     def create_session(self, request: Request, response: Response, session):
