@@ -1,4 +1,3 @@
-import json
 import random
 from dataclasses import dataclass, field
 from io import BytesIO
@@ -12,7 +11,7 @@ from PIL import Image
 from sqlalchemy import select
 
 from backend.catalog import normalize_answer
-from backend.daily import level_outputs
+from backend.daily import level_outputs, manifest_levels
 from backend.database import Person, Puzzle
 from backend.errors import ApiError, ErrorCode
 from backend.schemas import GameOutput, GuessOutput, LevelOutput
@@ -108,14 +107,9 @@ class PracticeService:
             self.games[practice_id] = game
         return game
 
-    def create_mosaic_practice(self, existing_player, source_puzzle):
-        if source_puzzle is None:
-            raise ApiError(404, ErrorCode.PRACTICE_UNAVAILABLE, "No mosaic puzzle is available for practice")
-        asset_id = source_puzzle["asset_id"]
-        target_id = source_puzzle["target_id"]
-        levels = source_puzzle["levels"]
+    def create_mosaic_practice(self, existing_player, target_id, asset_id):
         practice_id = uuid4().hex
-        levels = level_outputs(asset_id, levels)
+        levels = level_outputs(asset_id, manifest_levels(self.context, asset_id))
         game = PracticeGame(
             id=practice_id, player_id=existing_player.token_hash, target_id=target_id,
             puzzle_id=asset_id, levels=levels, credits_url=f"/puzzles/{asset_id}/credits.md",
@@ -123,29 +117,6 @@ class PracticeService:
         with self.lock:
             self.games[practice_id] = game
         return game
-
-    def offline_mosaic_sources(self, session):
-        sources = []
-        private_root = self.context.root / "puzzles" / "private"
-        public_root = self.context.root / "puzzles" / "public"
-        for metadata_path in sorted(private_root.glob("*.json")):
-            if metadata_path.name == "targets.json":
-                continue
-            try:
-                private = json.loads(metadata_path.read_text(encoding="utf-8"))
-                asset_id = private["puzzle_id"]
-                target_id = private["target"]["id"]
-                if session.get(Person, target_id) is None:
-                    continue
-                manifest_path = public_root / asset_id / "manifest.json"
-                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-                levels = manifest["levels"]
-                if manifest["puzzle_id"] != asset_id or not levels:
-                    continue
-                sources.append({"asset_id": asset_id, "target_id": target_id, "levels": levels})
-            except (OSError, KeyError, TypeError, json.JSONDecodeError):
-                continue
-        return sources
 
     def start_practice_random(self, request: Request, session):
         existing_player = player(session, request)
@@ -158,18 +129,12 @@ class PracticeService:
 
     def start_practice_mosaic(self, request: Request, session):
         existing_player = player(session, request)
-        published = list(session.scalars(select(Puzzle)))
-        source_puzzles = [{
-            "asset_id": puzzle.asset_id,
-            "target_id": puzzle.target_id,
-            "levels": puzzle.levels,
-        } for puzzle in published]
-        known_assets = {source["asset_id"] for source in source_puzzles}
-        for source in self.offline_mosaic_sources(session):
-            if source["asset_id"] not in known_assets:
-                source_puzzles.append(source)
-        source_puzzle = random.choice(source_puzzles) if source_puzzles else None
-        state = self.create_mosaic_practice(existing_player, source_puzzle)
+        catalogue = set(session.scalars(select(Person.id)))
+        choices = [(target_id, asset_id) for target_id, asset_id in self.context.targets.items()
+                   if target_id in catalogue]
+        if not choices:
+            raise ApiError(404, ErrorCode.PRACTICE_UNAVAILABLE, "No mosaic puzzle is available for practice")
+        state = self.create_mosaic_practice(existing_player, *random.choice(choices))
         return self.practice_output(session, state)
 
     def get_practice(self, practice_id: str, request: Request, session):

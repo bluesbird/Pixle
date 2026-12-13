@@ -27,6 +27,15 @@ def level_outputs(puzzle_id, levels):
     ]
 
 
+def manifest_levels(context, asset_id):
+    levels = context.levels_cache.get(asset_id)
+    if levels is None:
+        manifest_path = context.root / "puzzles" / "public" / asset_id / "manifest.json"
+        levels = json.loads(manifest_path.read_text(encoding="utf-8"))["levels"]
+        context.levels_cache[asset_id] = levels
+    return levels
+
+
 class DailyService:
     def __init__(self, context):
         self.context = context
@@ -50,12 +59,7 @@ class DailyService:
                     self.context.cycle_cache[cycle] = order
                 target_id = order[index]
                 asset_id = self.context.targets[target_id]
-                levels = self.context.levels_cache.get(asset_id)
-                if levels is None:
-                    manifest_path = self.context.root / "puzzles" / "public" / asset_id / "manifest.json"
-                    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-                    levels = manifest["levels"]
-                    self.context.levels_cache[asset_id] = levels
+                levels = manifest_levels(self.context, asset_id)
                 try:
                     with session.begin_nested():
                         session.add(Puzzle(

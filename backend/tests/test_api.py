@@ -190,6 +190,12 @@ class ApiTests(unittest.TestCase):
         self.assertIn(practice["puzzle_id"], self.available_asset_ids())
         self.assertTrue(practice["level"]["url"].startswith("/puzzles/" + practice["puzzle_id"] + "/level-"))
 
+    def test_mosaic_practice_needs_a_catalogue(self):
+        with Session(self.engine) as session, session.begin():
+            session.execute(delete(Puzzle))
+            session.execute(delete(Person))
+        self.assertError(self.client.post("/api/practice/mosaic"), 404, "practice_unavailable")
+
     def test_skip_advances_level_without_name_guess(self):
         body = self.skip().json()
         self.assertEqual(body["status"], "playing")
