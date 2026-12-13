@@ -4,9 +4,11 @@ import re
 import unicodedata
 from pathlib import Path
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.database import Person, Puzzle
+from backend.errors import ApiError, ErrorCode
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,6 +24,14 @@ def normalize_answer(value):
     value = unicodedata.normalize("NFKD", value.casefold())
     return "".join(character for character in value
                    if character.isalnum() and not unicodedata.combining(character))
+
+
+def resolve_person(session, guess):
+    answer = normalize_answer(guess)
+    candidates = [p for p in session.scalars(select(Person)) if answer in p.aliases]
+    if len(candidates) != 1:
+        raise ApiError(422, ErrorCode.UNKNOWN_PERSON, "Choose an unambiguous person from the catalogue")
+    return candidates[0]
 
 
 def person_aliases(record):

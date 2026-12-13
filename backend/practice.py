@@ -10,8 +10,8 @@ from fastapi.responses import Response as RawResponse
 from PIL import Image
 from sqlalchemy import select
 
-from backend.catalog import normalize_answer
-from backend.daily import level_outputs, manifest_levels
+from backend.catalog import normalize_answer, resolve_person
+from backend.daily import finish_status, level_outputs, manifest_levels, visible_level
 from backend.database import Person, Puzzle
 from backend.errors import ApiError, ErrorCode
 from backend.schemas import GameOutput, GuessOutput, LevelOutput
@@ -50,8 +50,6 @@ class PracticeService:
         return game
 
     def practice_output(self, session, state):
-        level_index = state.attempts if state.status == "playing" else max(0, state.attempts - 1)
-        level = state.levels[min(level_index, len(state.levels) - 1)]
         return GameOutput(
             date=self.context.current_date(),
             puzzle_id=state.puzzle_id,
@@ -60,7 +58,7 @@ class PracticeService:
             status=state.status,
             attempts=state.attempts,
             max_attempts=len(state.levels),
-            level=level,
+            level=visible_level(state.levels, state.attempts, state.status),
             levels=state.levels,
             guesses=state.guesses,
             credits_url=state.credits_url,
@@ -145,11 +143,7 @@ class PracticeService:
 
     def submit_practice_guess(self, practice_id: str, body, request: Request, session):
         existing_player = player(session, request)
-        answer = normalize_answer(body.guess)
-        candidates = [p for p in session.scalars(select(Person)) if answer in p.aliases]
-        if len(candidates) != 1:
-            raise ApiError(422, ErrorCode.UNKNOWN_PERSON, "Choose an unambiguous person from the catalogue")
-        person = candidates[0]
+        person = resolve_person(session, body.guess)
         with self.lock:
             state = self.require_practice(existing_player, practice_id)
             request_id = str(body.request_id)
@@ -168,10 +162,7 @@ class PracticeService:
                 attempt=state.attempts, name=person.name, correct=correct
             ))
             state.requests[request_id] = person.id
-            if correct:
-                state.status = "won"
-            elif state.attempts >= len(state.levels):
-                state.status = "lost"
+            state.status = finish_status(state.attempts, len(state.levels), correct)
         return self.practice_output(session, state)
 
     def skip_practice_guess(self, practice_id: str, body, request: Request, session):
@@ -193,8 +184,7 @@ class PracticeService:
                 attempt=state.attempts, name="Skipped", correct=False
             ))
             state.requests[request_id] = None
-            if state.attempts >= len(state.levels):
-                state.status = "lost"
+            state.status = finish_status(state.attempts, len(state.levels), False)
         return self.practice_output(session, state)
 
     def practice_level(self, practice_id: str, level: int, request: Request, session):

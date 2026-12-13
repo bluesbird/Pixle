@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from backend.catalog import normalize_answer
+from backend.catalog import resolve_person
 from backend.database import Game, Guess, Person, Player, Puzzle, Result
 from backend.errors import ApiError, ErrorCode
 from backend.schemas import GameOutput, GuessOutput, LevelOutput, PersonOutput, StatisticsOutput
@@ -34,6 +34,17 @@ def manifest_levels(context, asset_id):
         levels = json.loads(manifest_path.read_text(encoding="utf-8"))["levels"]
         context.levels_cache[asset_id] = levels
     return levels
+
+
+def visible_level(levels, attempts, status):
+    index = attempts if status == "playing" else max(0, attempts - 1)
+    return levels[min(index, len(levels) - 1)]
+
+
+def finish_status(attempts, max_attempts, correct):
+    if correct:
+        return "won"
+    return "lost" if attempts >= max_attempts else "playing"
 
 
 class DailyService:
@@ -82,8 +93,7 @@ class DailyService:
         status = game.status if game else "playing"
         levels = level_outputs(puzzle.asset_id, puzzle.levels)
         maximum = len(levels)
-        level_index = attempts if status == "playing" else max(0, attempts - 1)
-        level = levels[min(level_index, maximum - 1)]
+        level = visible_level(levels, attempts, status)
         guesses = []
         if game:
             rows = session.execute(
@@ -160,11 +170,7 @@ class DailyService:
             raise ApiError(409, ErrorCode.NOT_TODAYS_PUZZLE, "Guesses are accepted only for today's UTC puzzle")
         existing_player = player(session, request, lock=True)
         puzzle = self.puzzle_for(session, puzzle_date)
-        answer = normalize_answer(body.guess)
-        candidates = [p for p in session.scalars(select(Person)) if answer in p.aliases]
-        if len(candidates) != 1:
-            raise ApiError(422, ErrorCode.UNKNOWN_PERSON, "Choose an unambiguous person from the catalogue")
-        person = candidates[0]
+        person = resolve_person(session, body.guess)
         game = session.scalar(select(Game).where(
             Game.player_id == existing_player.token_hash, Game.puzzle_date == puzzle_date
         ))
@@ -189,10 +195,7 @@ class DailyService:
         session.add(Guess(game_id=game.id, request_id=str(body.request_id),
                           person_id=person.id, attempt=game.attempts))
         maximum = len(puzzle.levels)
-        if person.id == puzzle.target_id:
-            game.status = "won"
-        elif game.attempts == maximum:
-            game.status = "lost"
+        game.status = finish_status(game.attempts, maximum, person.id == puzzle.target_id)
         if game.status != "playing":
             score = (maximum - game.attempts + 1) * 100 if game.status == "won" else 0
             session.add(Result(game_id=game.id, score=score))
@@ -226,9 +229,8 @@ class DailyService:
         game.attempts += 1
         session.add(Guess(game_id=game.id, request_id=str(body.request_id),
                           person_id=None, attempt=game.attempts))
-        maximum = len(puzzle.levels)
-        if game.attempts == maximum:
-            game.status = "lost"
+        game.status = finish_status(game.attempts, len(puzzle.levels), False)
+        if game.status == "lost":
             session.add(Result(game_id=game.id, score=0))
         session.flush()
         output = self.game_output(session, puzzle, game)
