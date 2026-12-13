@@ -11,11 +11,9 @@ const levelSchema = z.object({
   height: z.number().int().positive(),
   url: z.union([publicPath, practiceLevelPath]),
 });
-export const gameSchema = z.object({
+const roundSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   puzzle_id: z.string().regex(/^(?:[a-f0-9]{24}|practice-[a-f0-9]{16})$/),
-  mode: z.enum(["daily", "practice"]),
-  status: z.enum(["playing", "won", "lost"]),
   attempts: z.number().int().nonnegative(),
   max_attempts: z.number().int().positive(),
   level: levelSchema,
@@ -24,12 +22,26 @@ export const gameSchema = z.object({
     attempt: z.number().int().positive(), name: z.string(), correct: z.boolean(),
   })),
   credits_url: creditsPath,
-  practice_id: z.string().regex(/^[a-f0-9]{32}$/).optional(),
-  original_image_url: portraitPath.optional(),
-  score: z.number().int().nonnegative().optional(),
-  answer: z.string().optional(),
 });
+const dailyRound = roundSchema.extend({ mode: z.literal("daily"), practice_id: z.undefined() });
+const practiceRound = roundSchema.extend({
+  mode: z.literal("practice"),
+  practice_id: z.string().regex(/^[a-f0-9]{32}$/),
+  score: z.undefined(),
+});
+const playing = {
+  status: z.literal("playing"), original_image_url: z.undefined(), answer: z.undefined(), score: z.undefined(),
+};
+const finished = { status: z.enum(["won", "lost"]), original_image_url: portraitPath, answer: z.string() };
+/** The server sends `practice_id` only for practice, and the answer and portrait only once a round is finished. */
+export const gameSchema = z.union([
+  dailyRound.extend(playing),
+  dailyRound.extend({ ...finished, score: z.number().int().nonnegative() }),
+  practiceRound.extend(playing),
+  practiceRound.extend(finished),
+]);
 export type Game = z.infer<typeof gameSchema>;
+export type FinishedGame = Extract<Game, { status: "won" | "lost" }>;
 export const peopleSchema = z.array(z.object({ id: z.string(), name: z.string() }));
 export type Person = z.infer<typeof peopleSchema>[number];
 export const statsSchema = z.object({

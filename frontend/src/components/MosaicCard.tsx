@@ -17,10 +17,10 @@ export function MosaicCard({ ref, game, loading, preview }: Props) {
   const [imageRetry, setImageRetry] = useState(0);
   const image = useRef<HTMLImageElement>(null);
 
-  const showOriginal = preview === "original" && game !== null && isFinished(game) && !!game.original_image_url;
+  const showOriginal = preview === "original" && game !== null && isFinished(game);
   const selectedLevel = !game || preview === "original" ? null :
     game.levels.find((level) => level.level === preview) ?? game.level;
-  const imageUrl = !game ? "" : showOriginal ? game.original_image_url! : (selectedLevel?.url ?? game.level.url);
+  const imageUrl = !game ? "" : showOriginal ? game.original_image_url : (selectedLevel?.url ?? game.level.url);
   const imageLevel = selectedLevel?.level ?? game?.level.level ?? 1;
 
   useEffect(() => {

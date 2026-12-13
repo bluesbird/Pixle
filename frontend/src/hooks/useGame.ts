@@ -90,11 +90,8 @@ export function useGame({ autoLoad }: { autoLoad: boolean }) {
       setError("You have already guessed this person. Try another name.");
       return false;
     }
+    // pending = retry || new attempt (new uuid)
     const attempt = pending ?? createAttempt(game, guess);
-    if (!attempt) {
-      setError("Practice game is unavailable. Start a new random face.");
-      return false;
-    }
     remember(attempt);
     return update(async () => {
       const next = await gameApi.guess(attempt);
@@ -107,10 +104,6 @@ export function useGame({ autoLoad }: { autoLoad: boolean }) {
 
   async function skip() {
     if (!game || isFinished(game)) return false;
-    if (game.mode === "practice" && !game.practice_id) {
-      setError("Practice game is unavailable. Start a new random face.");
-      return false;
-    }
     return update(() => gameApi.skip(game, crypto.randomUUID()));
   }
 
@@ -121,7 +114,7 @@ export function useGame({ autoLoad }: { autoLoad: boolean }) {
 
   /** Reloads the current round; an expired practice round falls back to today's puzzle. */
   async function refresh() {
-    if (game?.mode === "practice" && game.practice_id) {
+    if (game?.mode === "practice") {
       const practiceId = game.practice_id;
       let expired = false;
       await update(() => gameApi.practice(practiceId), (failure) => {

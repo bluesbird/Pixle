@@ -36,7 +36,7 @@ export function App() {
   useEffect(() => {
     if (!game) return;
     if (game.status === "playing") setPreview(game.level.level);
-    else setPreview(game.original_image_url ? "original" : game.level.level);
+    else setPreview("original");
   }, [game?.puzzle_id, game?.practice_id, game?.status, game?.level.level, game?.original_image_url]);
 
   const headerActions = (className: string) =>

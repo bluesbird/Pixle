@@ -27,7 +27,7 @@ export function PlayPanel({ play, preview, onPreview, storageError, minHeight, a
     <p className="feedback" role="status" aria-live="polite">{notice}</p>
     {game && <>
       {game.mode === "practice" && <p className="eyebrow practice-mode-tag">Practice mode (unscored)</p>}
-      {finished && game.original_image_url ? (
+      {finished ? (
         <button className="eyebrow eyebrow-button" onClick={() => onPreview("original")} aria-pressed={preview === "original"}>
           THE BIG PICTURE
         </button>

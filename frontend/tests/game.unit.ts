@@ -88,10 +88,9 @@ test.describe("createAttempt", () => {
     expect(first?.request_id).not.toBe(second?.request_id);
   });
 
-  test("targets the practice round, and refuses one without an ID", () => {
+  test("targets the practice round", () => {
     expect(createAttempt({ ...daily, mode: "practice", practice_id: practiceId }, "Adele"))
       .toMatchObject({ mode: "practice", practice_id: practiceId, guess: "Adele" });
-    expect(createAttempt({ ...daily, mode: "practice" }, "Adele")).toBeNull();
   });
 });
 

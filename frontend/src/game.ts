@@ -1,4 +1,4 @@
-import type { Game, Pending, Person, PracticeKind } from "./api";
+import type { FinishedGame, Game, Pending, Person, PracticeKind } from "./api";
 
 /** Rules and formatting for a round, free of React and network code. */
 
@@ -12,7 +12,7 @@ export function normalize(value: string) {
   return value.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 }
 
-export function isFinished(game: Game) {
+export function isFinished(game: Game): game is FinishedGame {
   return game.status !== "playing";
 }
 
@@ -41,11 +41,10 @@ export function practiceKind(game: Game | null): PracticeKind | null {
   return game.puzzle_id.startsWith("practice-") ? "random" : "mosaic";
 }
 
-/** Creates a guess with a fresh idempotency key, or null if the practice round has no ID. */
-export function createAttempt(game: Game, guess: string): Pending | null {
+/** Creates a guess with a fresh idempotency key. */
+export function createAttempt(game: Game, guess: string): Pending {
   const request_id = crypto.randomUUID();
   if (game.mode === "daily") return { mode: "daily", date: game.date, guess, request_id };
-  if (!game.practice_id) return null;
   return { mode: "practice", practice_id: game.practice_id, guess, request_id };
 }
 
