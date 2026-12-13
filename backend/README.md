@@ -33,24 +33,17 @@ date. Optional environment variables:
 Repeating an identical assignment is safe; changing a date's puzzle or changing
 existing catalogue identities is rejected.
 
-`migrate` is Alembic-backed and safe for both fresh and already-initialized
-databases:
-
-- Empty database: applies all migrations to `head`.
-- Existing Pixle schema without `alembic_version`: stamps to `head` once, then
-  applies future migrations.
-- Versioned database: applies pending migrations only.
+`migrate` runs Alembic: it applies every pending migration, so it creates an
+empty database and updates a versioned one. A Pixle schema without
+`alembic_version` is not supported: `migrate` stops with "table already exists".
+PostgreSQL rolls the attempt back; SQLite keeps an empty `alembic_version` table.
 
 Management commands:
 
 ```powershell
 python -m backend.manage migrate
 python -m backend.manage make-migration --message "add foo" --autogenerate
-python -m backend.manage stamp-head
 ```
-
-`init-db` remains available for explicit legacy bootstrap workflows, but runtime
-startup now uses `migrate`.
 
 Explicit puzzle configuration imports the private offline manifest and reviewed catalogue,
 verifies public asset hashes and provenance, and stores the target reference and
@@ -140,6 +133,7 @@ with deployment work, not client-side score validation.
 ## Validation
 
 ```powershell
+python -m pip install -r requirements-dev.txt
 python -m unittest discover -s backend\tests -v
 ```
 

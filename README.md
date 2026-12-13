@@ -73,7 +73,7 @@ _See [photo credits](puzzles/public/bbde88819742bd384112a358/credits.md)._
 
 ### Prerequisites
 
-- Python 3.12+ (3.13 supported by container image)
+- Python 3.13, the version the container image and CI use
 - Node.js 22+
 - PostgreSQL (for full backend behavior)
 
