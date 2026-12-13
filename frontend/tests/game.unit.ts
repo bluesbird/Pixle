@@ -53,7 +53,7 @@ test.describe("matchPeople", () => {
   });
 
   test("leaves out people who were already guessed", () => {
-    expect(names("t", [{ attempt: 1, name: "Tom Hanks", correct: false }])).toEqual(["Taylor Swift"]);
+    expect(names("t", [{ attempt: 1, skipped: false, name: "Tom Hanks", correct: false }])).toEqual(["Taylor Swift"]);
   });
 
   test("limits the number of suggestions", () => {
@@ -64,7 +64,7 @@ test.describe("matchPeople", () => {
 
 test.describe("hasGuessed", () => {
   test("compares normalized names", () => {
-    expect(hasGuessed([{ attempt: 1, name: "Beyoncé", correct: false }], "beyonce")).toBe(true);
+    expect(hasGuessed([{ attempt: 1, skipped: false, name: "Beyoncé", correct: false }], "beyonce")).toBe(true);
     expect(hasGuessed([], "Adele")).toBe(false);
   });
 });

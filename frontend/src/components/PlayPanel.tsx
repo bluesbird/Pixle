@@ -90,8 +90,8 @@ function GuessHistory({ guesses }: { guesses: Game["guesses"] }) {
     <h3>Your guesses</h3>
     <ol>{guesses.map((guess) => <li key={guess.attempt}>
       <span className="attempt-number">{guess.attempt.toString().padStart(2, "0")}</span>
-      <span className={guess.correct ? "good-name" : "bad"}>{guess.name}</span>
-      <span className={guess.correct ? "good" : "bad"}>{guess.correct ? "Correct" : (guess.name === "Skipped" ? "" : "Not quite")}</span>
+      <span className={guess.correct ? "good-name" : "bad"}>{guess.skipped ? "Skipped" : guess.name}</span>
+      <span className={guess.correct ? "good" : "bad"}>{guess.correct ? "Correct" : (guess.skipped ? "" : "Not quite")}</span>
     </li>)}</ol>
   </div>;
 }

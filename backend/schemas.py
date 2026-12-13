@@ -40,7 +40,8 @@ class LevelOutput(BaseModel):
 
 class GuessOutput(BaseModel):
     attempt: int
-    name: str
+    skipped: bool
+    name: str | None = None  # The guessed person's name; absent for a skip.
     correct: bool
 
 

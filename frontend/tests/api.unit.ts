@@ -38,6 +38,14 @@ test.describe("gameSchema", () => {
     expect(accepts({ ...practice, ...reveal })).toBe(true);
   });
 
+  test("tells skips from named guesses", () => {
+    const skip = { attempt: 1, skipped: true, correct: false };
+    const guess = { attempt: 2, skipped: false, name: "Adele", correct: false };
+    expect(accepts({ ...daily, attempts: 2, guesses: [skip, guess] })).toBe(true);
+    expect(accepts({ ...daily, attempts: 1, guesses: [{ attempt: 1, name: "Adele", correct: false }] })).toBe(false);
+    expect(accepts({ ...daily, attempts: 1, guesses: [{ ...guess, attempt: 1, name: undefined }] })).toBe(false);
+  });
+
   test("requires a practice ID for practice rounds only", () => {
     expect(accepts({ ...daily, mode: "practice" })).toBe(false);
     expect(accepts({ ...daily, practice_id: practice.practice_id })).toBe(false);

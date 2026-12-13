@@ -222,9 +222,9 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(body["status"], "playing")
         self.assertEqual(body["attempts"], 1)
         self.assertEqual(body["level"]["level"], 2)
-        self.assertEqual(body["guesses"][-1]["name"], "Skipped")
-        self.assertFalse(body["guesses"][-1]["correct"])
-        self.assertEqual(self.client.get("/api/puzzles/daily").json()["guesses"][-1]["name"], "Skipped")
+        self.assertEqual(body["guesses"][-1], {"attempt": 1, "skipped": True, "correct": False})
+        self.assertEqual(self.client.get("/api/puzzles/daily").json()["guesses"][-1],
+                         {"attempt": 1, "skipped": True, "correct": False})
         replay_id = str(uuid4())
         first = self.skip(replay_id).json()
         second = self.skip(replay_id).json()
@@ -236,7 +236,8 @@ class ApiTests(unittest.TestCase):
                      if person["id"] != "albert-einstein")
         response = self.guess(first)
         self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual([guess["name"] for guess in response.json()["guesses"]], ["Skipped", first])
+        self.assertEqual([(guess["skipped"], guess.get("name")) for guess in response.json()["guesses"]],
+                         [(True, None), (False, first)])
 
     def test_request_id_cannot_be_reused_between_guess_and_skip(self):
         guessed = str(uuid4())
@@ -251,7 +252,7 @@ class ApiTests(unittest.TestCase):
         for _ in range(5):
             body = self.skip().json()
         self.assertEqual((body["status"], body["score"], body["attempts"]), ("lost", 0, 5))
-        self.assertEqual([guess["name"] for guess in body["guesses"]], ["Skipped"] * 5)
+        self.assertEqual([guess["skipped"] for guess in body["guesses"]], [True] * 5)
         self.assertEqual(body["answer"], "Albert Einstein")
         self.assertEqual(self.client.get("/api/stats/me").json(),
                          {"played": 1, "won": 0, "total_score": 0})
@@ -261,7 +262,7 @@ class ApiTests(unittest.TestCase):
         body = self.practice_skip(practice["practice_id"]).json()
         self.assertEqual(body["status"], "playing")
         self.assertEqual(body["attempts"], 1)
-        self.assertEqual(body["guesses"][-1]["name"], "Skipped")
+        self.assertEqual(body["guesses"][-1], {"attempt": 1, "skipped": True, "correct": False})
         for _ in range(4):
             body = self.practice_skip(practice["practice_id"]).json()
         self.assertEqual(body["status"], "lost")
@@ -539,7 +540,8 @@ class SkipMigrationTests(unittest.TestCase):
         with TestClient(create_app(engine, today=lambda: DAY, secure_cookie=False)) as client:
             client.cookies.set(COOKIE, token, path="/api")
             body = client.get("/api/puzzles/daily").json()
-            self.assertEqual([guess["name"] for guess in body["guesses"]], ["Adele", "Skipped"])
+            self.assertEqual([(guess["skipped"], guess.get("name")) for guess in body["guesses"]],
+                             [(False, "Adele"), (True, None)])
             response = client.post(f"/api/puzzles/{DAY}/guesses",
                                    json={"guess": "Beyonce", "request_id": str(uuid4())})
             self.assertEqual(response.status_code, 200, response.text)

@@ -17,7 +17,7 @@ export function isFinished(game: Game): game is FinishedGame {
 }
 
 export function hasGuessed(guesses: Game["guesses"], name: string) {
-  return guesses.some((guess) => normalize(guess.name) === normalize(name));
+  return guesses.some((guess) => !guess.skipped && normalize(guess.name) === normalize(name));
 }
 
 /**

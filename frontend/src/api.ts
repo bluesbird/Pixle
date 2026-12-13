@@ -18,9 +18,10 @@ const roundSchema = z.object({
   max_attempts: z.number().int().positive(),
   level: levelSchema,
   levels: z.array(levelSchema).min(1),
-  guesses: z.array(z.object({
-    attempt: z.number().int().positive(), name: z.string(), correct: z.boolean(),
-  })),
+  guesses: z.array(z.discriminatedUnion("skipped", [
+    z.object({ attempt: z.number().int().positive(), skipped: z.literal(false), name: z.string(), correct: z.boolean() }),
+    z.object({ attempt: z.number().int().positive(), skipped: z.literal(true), correct: z.literal(false) }),
+  ])),
   credits_url: creditsPath,
 });
 const dailyRound = roundSchema.extend({ mode: z.literal("daily"), practice_id: z.undefined() });

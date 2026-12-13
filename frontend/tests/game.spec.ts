@@ -14,11 +14,13 @@ const tinyImage = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
 type Submission = { guess: string; request_id: string };
 
 async function mockApi(page: Page, options: { empty?: boolean; commitAndDrop?: boolean } = {}) {
-  const guesses: { attempt: number; name: string; correct: boolean }[] = [];
+  type MockGuess = { attempt: number; skipped: false; name: string; correct: boolean } |
+    { attempt: number; skipped: true; correct: false };
+  const guesses: MockGuess[] = [];
   const requests = new Map<string, string>();
   const practiceRequests = new Map<string, string>();
   const submissions: Submission[] = [];
-  const practiceGuesses: { attempt: number; name: string; correct: boolean }[] = [];
+  const practiceGuesses: MockGuess[] = [];
   const practiceId = "abcdef0123456789abcdef0123456789";
   const practiceTarget = "tom-hanks";
   let dropped = false;
@@ -110,13 +112,13 @@ async function mockApi(page: Page, options: { empty?: boolean; commitAndDrop?: b
       submissions.push({ guess: "__skip__", request_id: body.request_id });
       if (url.pathname === `/api/practice/${practiceId}/skip`) {
         if (!practiceRequests.has(body.request_id)) {
-          practiceGuesses.push({ attempt: practiceGuesses.length + 1, name: "Skipped", correct: false });
+          practiceGuesses.push({ attempt: practiceGuesses.length + 1, skipped: true, correct: false });
           practiceRequests.set(body.request_id, "__skip__");
         }
         return route.fulfill({ json: practice() });
       }
       if (!requests.has(body.request_id)) {
-        guesses.push({ attempt: guesses.length + 1, name: "Skipped", correct: false });
+        guesses.push({ attempt: guesses.length + 1, skipped: true, correct: false });
         requests.set(body.request_id, "__skip__");
       }
       return route.fulfill({ json: current() });
@@ -128,10 +130,10 @@ async function mockApi(page: Page, options: { empty?: boolean; commitAndDrop?: b
         if (!practiceRequests.has(body.request_id)) {
           const person = people.find((p) => p.name.toLowerCase() === body.guess.toLowerCase());
           if (!person) return route.fulfill({ status: 422, json: { detail: "Unknown", code: "unknown_person" } });
-          if (practiceGuesses.some((g) => g.name === person.name)) {
+          if (practiceGuesses.some((g) => !g.skipped && g.name === person.name)) {
             return route.fulfill({ status: 409, json: { detail: "Duplicate", code: "already_guessed" } });
           }
-          practiceGuesses.push({ attempt: practiceGuesses.length + 1, name: person.name, correct: person.id === practiceTarget });
+          practiceGuesses.push({ attempt: practiceGuesses.length + 1, skipped: false, name: person.name, correct: person.id === practiceTarget });
           practiceRequests.set(body.request_id, body.guess);
         }
         return route.fulfill({ json: practice() });
@@ -139,10 +141,10 @@ async function mockApi(page: Page, options: { empty?: boolean; commitAndDrop?: b
       if (!requests.has(body.request_id)) {
         const person = people.find((p) => p.name.toLowerCase() === body.guess.toLowerCase());
         if (!person) return route.fulfill({ status: 422, json: { detail: "Unknown", code: "unknown_person" } });
-        if (guesses.some((g) => g.name === person.name)) {
+        if (guesses.some((g) => !g.skipped && g.name === person.name)) {
           return route.fulfill({ status: 409, json: { detail: "Duplicate", code: "already_guessed" } });
         }
-        guesses.push({ attempt: guesses.length + 1, name: person.name, correct: person.id === "albert-einstein" });
+        guesses.push({ attempt: guesses.length + 1, skipped: false, name: person.name, correct: person.id === "albert-einstein" });
         requests.set(body.request_id, body.guess);
         if (options.commitAndDrop && !dropped) { dropped = true; return route.abort("failed"); }
       }

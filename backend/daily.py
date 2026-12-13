@@ -103,8 +103,8 @@ class DailyService:
                 .where(Guess.game_id == game.id).order_by(Guess.attempt)
             )
             guesses = [
-                GuessOutput(attempt=guess.attempt,
-                            name="Skipped" if person is None else person.name,
+                GuessOutput(attempt=guess.attempt, skipped=person is None,
+                            name=None if person is None else person.name,
                             correct=guess.person_id == puzzle.target_id)
                 for guess, person in rows
             ]

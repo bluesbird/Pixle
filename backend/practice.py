@@ -177,7 +177,7 @@ class PracticeService:
             state.attempts += 1
             correct = person.id == state.target_id
             state.guesses.append(GuessOutput(
-                attempt=state.attempts, name=person.name, correct=correct
+                attempt=state.attempts, skipped=False, name=person.name, correct=correct
             ))
             state.requests[request_id] = person.id
             state.last_active = monotonic()
@@ -193,14 +193,14 @@ class PracticeService:
                 return self.practice_output(session, state)
             if state.status != "playing":
                 raise ApiError(409, ErrorCode.GAME_FINISHED, "This practice game is already finished")
-            used = {normalize_answer(guess.name) for guess in state.guesses}
+            used = {normalize_answer(guess.name) for guess in state.guesses if not guess.skipped}
             candidates = [p for p in session.scalars(select(Person).order_by(Person.name))
                           if p.id != state.target_id and normalize_answer(p.name) not in used]
             if not candidates:
                 raise ApiError(409, ErrorCode.SKIP_UNAVAILABLE, "No skip is possible in this state")
             state.attempts += 1
             state.guesses.append(GuessOutput(
-                attempt=state.attempts, name="Skipped", correct=False
+                attempt=state.attempts, skipped=True, correct=False
             ))
             state.requests[request_id] = None
             state.last_active = monotonic()
