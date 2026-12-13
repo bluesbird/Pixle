@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from uuid import uuid4
 
+from alembic import command
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects import postgresql
@@ -18,6 +19,7 @@ from sqlalchemy.schema import CreateTable
 from backend.app import COOKIE, create_app
 from backend.catalog import ROOT, configure_puzzle, normalize_answer
 from backend.database import Base, Game, Guess, Person, Player, Puzzle, Result, make_engine
+from backend.manage import alembic_config, migrate
 
 
 DAY = date(2026, 10, 28)
@@ -199,6 +201,32 @@ class ApiTests(unittest.TestCase):
         first = self.skip(replay_id).json()
         second = self.skip(replay_id).json()
         self.assertEqual(first, second)
+
+    def test_skip_leaves_every_person_guessable(self):
+        self.skip()
+        first = next(person["name"] for person in self.client.get("/api/people").json()
+                     if person["id"] != "albert-einstein")
+        response = self.guess(first)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual([guess["name"] for guess in response.json()["guesses"]], ["Skipped", first])
+
+    def test_request_id_cannot_be_reused_between_guess_and_skip(self):
+        guessed = str(uuid4())
+        self.guess("Adele", guessed)
+        self.assertError(self.skip(guessed), 409, "request_id_reused")
+        skipped = str(uuid4())
+        self.skip(skipped)
+        self.assertError(self.guess("Beyonce", skipped), 409, "request_id_reused")
+        self.assertEqual(self.client.get("/api/puzzles/daily").json()["attempts"], 2)
+
+    def test_five_skips_lose_the_daily_game(self):
+        for _ in range(5):
+            body = self.skip().json()
+        self.assertEqual((body["status"], body["score"], body["attempts"]), ("lost", 0, 5))
+        self.assertEqual([guess["name"] for guess in body["guesses"]], ["Skipped"] * 5)
+        self.assertEqual(body["answer"], "Albert Einstein")
+        self.assertEqual(self.client.get("/api/stats/me").json(),
+                         {"played": 1, "won": 0, "total_score": 0})
 
     def test_practice_skip_advances_without_scoring(self):
         practice = self.client.post("/api/practice/random").json()
@@ -434,6 +462,41 @@ class ApiTests(unittest.TestCase):
                 session.scalar(select(func.count(Puzzle.date)).where(Puzzle.date == target_day)),
                 1,
             )
+
+
+class SkipMigrationTests(unittest.TestCase):
+    def test_legacy_skips_become_skips_without_a_person(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        engine = make_engine("sqlite:///" + str(Path(temporary.name) / "legacy.db"))
+        self.addCleanup(engine.dispose)
+        config = alembic_config(engine)
+        with engine.begin() as connection:
+            config.attributes["connection"] = connection
+            command.upgrade(config, "20261031_0001")
+        configure_puzzle(engine, DAY, ASSET)
+        token = "t" * 43
+        legacy_skip_id = "s" + str(uuid4())[1:]
+        with Session(engine) as session, session.begin():
+            player = Player(token_hash=hashlib.sha256(token.encode()).hexdigest())
+            session.add(player)
+            session.flush()
+            game = Game(player_id=player.token_hash, puzzle_date=DAY, attempts=2, status="playing")
+            session.add(game)
+            session.flush()
+            session.add(Guess(game_id=game.id, request_id=str(uuid4()), person_id="adele", attempt=1))
+            session.add(Guess(game_id=game.id, request_id=legacy_skip_id, person_id="beyonce", attempt=2))
+
+        migrate(engine)
+
+        with TestClient(create_app(engine, today=lambda: DAY, secure_cookie=False)) as client:
+            client.cookies.set(COOKIE, token, path="/api")
+            body = client.get("/api/puzzles/daily").json()
+            self.assertEqual([guess["name"] for guess in body["guesses"]], ["Adele", "Skipped"])
+            response = client.post(f"/api/puzzles/{DAY}/guesses",
+                                   json={"guess": "Beyonce", "request_id": str(uuid4())})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()["attempts"], 3)
 
 
 class NormalizationTests(unittest.TestCase):

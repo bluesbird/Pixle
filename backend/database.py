@@ -67,7 +67,7 @@ class Guess(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     game_id: Mapped[int] = mapped_column(ForeignKey("games.id"), index=True)
     request_id: Mapped[str] = mapped_column(String(36))
-    person_id: Mapped[str] = mapped_column(ForeignKey("people.id"))
+    person_id: Mapped[str | None] = mapped_column(ForeignKey("people.id"))
     attempt: Mapped[int] = mapped_column(Integer)
 
 

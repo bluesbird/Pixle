@@ -84,13 +84,13 @@ class DailyService:
         guesses = []
         if game:
             rows = session.execute(
-                select(Guess, Person).join(Person, Guess.person_id == Person.id)
+                select(Guess, Person).outerjoin(Person, Guess.person_id == Person.id)
                 .where(Guess.game_id == game.id).order_by(Guess.attempt)
             )
             guesses = [
                 GuessOutput(attempt=guess.attempt,
-                            name="Skipped" if guess.request_id.startswith("s") else person.name,
-                            correct=person.id == puzzle.target_id)
+                            name="Skipped" if person is None else person.name,
+                            correct=guess.person_id == puzzle.target_id)
                 for guess, person in rows
             ]
         result = session.get(Result, game.id) if game else None
@@ -211,24 +211,18 @@ class DailyService:
                         attempts=0, status="playing")
             session.add(game)
             session.flush()
-        raw_request_id = str(body.request_id)
-        skip_key = "s" + raw_request_id[1:]
         previous = session.scalar(select(Guess).where(
-            Guess.game_id == game.id, Guess.request_id == skip_key
+            Guess.game_id == game.id, Guess.request_id == str(body.request_id)
         ))
         if previous:
+            if previous.person_id is not None:
+                raise ApiError(409, ErrorCode.REQUEST_ID_REUSED, "Request ID was already used for a guess")
             return self.game_output(session, puzzle, game)
         if game.status != "playing":
             raise ApiError(409, ErrorCode.GAME_FINISHED, "This puzzle is already finished")
-        guessed = select(Guess.person_id).where(Guess.game_id == game.id)
-        person = session.scalar(select(Person).where(
-            Person.id != puzzle.target_id, ~Person.id.in_(guessed)
-        ).order_by(Person.name).limit(1))
-        if person is None:
-            raise ApiError(409, ErrorCode.SKIP_UNAVAILABLE, "No skip is possible in this state")
         game.attempts += 1
-        session.add(Guess(game_id=game.id, request_id=skip_key,
-                          person_id=person.id, attempt=game.attempts))
+        session.add(Guess(game_id=game.id, request_id=str(body.request_id),
+                          person_id=None, attempt=game.attempts))
         maximum = len(puzzle.levels)
         if game.attempts == maximum:
             game.status = "lost"
