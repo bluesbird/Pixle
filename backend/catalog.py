@@ -24,6 +24,15 @@ def normalize_answer(value):
                    if character.isalnum() and not unicodedata.combining(character))
 
 
+def person_aliases(record):
+    bynames = PERSON_BYNAMES.get(record["id"], set())
+    return sorted({
+        normalize_answer(record["name"]), normalize_answer(record["wikipedia_title"]),
+        normalize_answer(record["id"]),
+        *(normalize_answer(value) for value in bynames),
+    })
+
+
 def configure_puzzle(engine, puzzle_date, asset_id, puzzle_root=ROOT / "puzzles",
                      metadata_path=ROOT / "people" / "metadata.json"):
     """Import a reviewed offline puzzle; never accept answer data via HTTP."""
@@ -81,12 +90,7 @@ def configure_puzzle(engine, puzzle_date, asset_id, puzzle_root=ROOT / "puzzles"
                 raise ValueError("A different puzzle is already assigned to this date")
             return
         for record in records:
-            bynames = PERSON_BYNAMES.get(record["id"], set())
-            aliases = sorted({
-                normalize_answer(record["name"]), normalize_answer(record["wikipedia_title"]),
-                normalize_answer(record["id"]),
-                *(normalize_answer(value) for value in bynames),
-            })
+            aliases = person_aliases(record)
             person = session.get(Person, record["id"])
             if person is None:
                 session.add(Person(id=record["id"], name=record["name"], aliases=aliases))

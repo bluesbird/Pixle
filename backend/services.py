@@ -10,7 +10,7 @@ from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.catalog import PERSON_BYNAMES, normalize_answer
+from backend.catalog import person_aliases
 from backend.database import Person, Player, Puzzle
 from backend.errors import ApiError, ErrorCode
 
@@ -99,20 +99,11 @@ def portrait_url(context: AppContext, person_id):
 
 
 def ensure_catalogue_seeded(session, context: AppContext):
-    missing_people = [
-        person_id for person_id in context.target_ids
-        if session.get(Person, person_id) is None
-    ]
+    seeded = set(session.scalars(select(Person.id)))
+    missing_people = [person_id for person_id in context.target_ids if person_id not in seeded]
     if not missing_people:
         return
     for person_id in missing_people:
         record = context.people_records[person_id]
-        bynames = PERSON_BYNAMES.get(person_id, set())
-        aliases = sorted({
-            normalize_answer(record["name"]),
-            normalize_answer(record["wikipedia_title"]),
-            normalize_answer(record["id"]),
-            *(normalize_answer(value) for value in bynames),
-        })
-        session.add(Person(id=record["id"], name=record["name"], aliases=aliases))
+        session.add(Person(id=record["id"], name=record["name"], aliases=person_aliases(record)))
     session.flush()

@@ -357,6 +357,14 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(len(names), PEOPLE_COUNT)
         self.assertIn("Hillary Clinton", names)
 
+    def test_nicknames_resolve_after_import_and_after_runtime_seeding(self):
+        self.assertEqual(self.guess("The Rock").json()["guesses"][-1]["name"], "Dwayne Johnson")
+        with Session(self.engine) as session, session.begin():
+            for table in (Guess, Result, Game, Puzzle, Person):
+                session.execute(delete(table))
+        self.assertEqual(len(self.client.get("/api/people").json()), PEOPLE_COUNT)
+        self.assertEqual(self.guess("the king").json()["guesses"][-1]["name"], "Elvis Presley")
+
     def test_player_isolation_cookie_and_hashed_storage(self):
         self.guess("Adele")
         with TestClient(self.app) as other:
