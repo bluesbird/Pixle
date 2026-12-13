@@ -3,7 +3,9 @@
 FastAPI with SQLAlchemy and PostgreSQL. All gameplay state is server-side; there
 is no endpoint accepting a claimed score, attempt count, win, or arbitrary result.
 Daily games persist in PostgreSQL; practice rounds are held in memory and lost
-on API restart. Completing a daily game records exactly one result.
+on API restart. A practice round also expires 24 hours after its last guess or
+skip, and each player keeps at most 20; starting another drops their least
+recently active round. Completing a daily game records exactly one result.
 For production container deployment and backup/restore procedures, see
 [`DEPLOYMENT.md`](../DEPLOYMENT.md).
 

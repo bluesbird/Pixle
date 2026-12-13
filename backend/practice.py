@@ -2,6 +2,7 @@ import random
 from dataclasses import dataclass, field
 from io import BytesIO
 from threading import Lock
+from time import monotonic
 from uuid import uuid4
 
 from fastapi import Request
@@ -18,6 +19,9 @@ from backend.services import player, portrait_path, portrait_url
 
 
 PRACTICE_GRIDS = (8, 12, 24, 48, 96)
+# Practice rounds live in memory, so they expire and each player keeps only a few.
+PRACTICE_TTL_SECONDS = 24 * 60 * 60
+PRACTICE_ROUNDS_PER_PLAYER = 20
 
 
 @dataclass
@@ -34,6 +38,11 @@ class PracticeGame:
     guesses: list[GuessOutput] = field(default_factory=list)
     # Request ID to the guessed person's ID, or None for a skip.
     requests: dict[str, str | None] = field(default_factory=dict)
+    # monotonic() time of the start or of the last guess or skip.
+    last_active: float = field(default_factory=lambda: monotonic())
+
+    def expired(self, now):
+        return now - self.last_active >= PRACTICE_TTL_SECONDS
 
 
 class PracticeService:
@@ -44,9 +53,24 @@ class PracticeService:
 
     def require_practice(self, existing_player, practice_id):
         game = self.games.get(practice_id)
+        if game and game.expired(monotonic()):
+            del self.games[practice_id]
+            game = None
         if not game or game.player_id != existing_player.token_hash:
             raise ApiError(404, ErrorCode.PRACTICE_NOT_FOUND, "Practice game not found")
         return game
+
+    def store(self, game):
+        """Adds a round after dropping expired rounds and the player's least recently active ones."""
+        with self.lock:
+            now = monotonic()
+            for practice_id in [key for key, other in self.games.items() if other.expired(now)]:
+                del self.games[practice_id]
+            own = sorted((other for other in self.games.values() if other.player_id == game.player_id),
+                         key=lambda other: other.last_active)
+            for other in own[:max(0, len(own) - PRACTICE_ROUNDS_PER_PLAYER + 1)]:
+                del self.games[other.id]
+            self.games[game.id] = game
 
     def practice_output(self, session, state):
         return GameOutput(
@@ -97,8 +121,7 @@ class PracticeService:
             credits_url=f"/puzzles/{source_puzzle.asset_id}/credits.md" if source_puzzle else "/api/people",
             files=level_files,
         )
-        with self.lock:
-            self.games[practice_id] = game
+        self.store(game)
         return game
 
     def create_mosaic_practice(self, existing_player, target_id, asset_id):
@@ -108,8 +131,7 @@ class PracticeService:
             id=practice_id, player_id=existing_player.token_hash, target_id=target_id,
             puzzle_id=asset_id, levels=levels, credits_url=f"/puzzles/{asset_id}/credits.md",
         )
-        with self.lock:
-            self.games[practice_id] = game
+        self.store(game)
         return game
 
     def start_practice_random(self, request: Request, session):
@@ -158,6 +180,7 @@ class PracticeService:
                 attempt=state.attempts, name=person.name, correct=correct
             ))
             state.requests[request_id] = person.id
+            state.last_active = monotonic()
             state.status = finish_status(state.attempts, len(state.levels), correct)
         return self.practice_output(session, state)
 
@@ -180,6 +203,7 @@ class PracticeService:
                 attempt=state.attempts, name="Skipped", correct=False
             ))
             state.requests[request_id] = None
+            state.last_active = monotonic()
             state.status = finish_status(state.attempts, len(state.levels), False)
         return self.practice_output(session, state)
 

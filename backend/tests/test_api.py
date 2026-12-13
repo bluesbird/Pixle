@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 import tempfile
 import unittest
+from unittest.mock import patch
 from uuid import uuid4
 
 from alembic import command
@@ -192,6 +193,29 @@ class ApiTests(unittest.TestCase):
             session.execute(delete(Puzzle))
             session.execute(delete(Person))
         self.assertError(self.client.post("/api/practice/mosaic"), 404, "practice_unavailable")
+
+    def test_practice_round_expires_a_day_after_its_last_move(self):
+        now = [1000.0]
+        day = 24 * 60 * 60
+        with patch("backend.practice.monotonic", lambda: now[0]):
+            practice_id = self.client.post("/api/practice/mosaic").json()["practice_id"]
+            now[0] += day - 1
+            skipped = self.client.post(f"/api/practice/{practice_id}/skip", json={"request_id": str(uuid4())})
+            self.assertEqual(skipped.json()["attempts"], 1)
+            now[0] += day - 1
+            self.assertEqual(self.client.get(f"/api/practice/{practice_id}").json()["attempts"], 1)
+            now[0] += 1
+            self.assertError(self.client.get(f"/api/practice/{practice_id}"), 404, "practice_not_found")
+
+    def test_each_player_keeps_their_twenty_most_recent_practice_rounds(self):
+        with TestClient(self.app) as other:
+            self.assertEqual(other.post("/api/session").status_code, 201)
+            others_round = other.post("/api/practice/mosaic").json()["practice_id"]
+            rounds = [self.client.post("/api/practice/mosaic").json()["practice_id"] for _ in range(21)]
+            self.assertError(self.client.get(f"/api/practice/{rounds[0]}"), 404, "practice_not_found")
+            for practice_id in rounds[1:]:
+                self.assertEqual(self.client.get(f"/api/practice/{practice_id}").status_code, 200)
+            self.assertEqual(other.get(f"/api/practice/{others_round}").status_code, 200)
 
     def test_skip_advances_level_without_name_guess(self):
         body = self.skip().json()
