@@ -10,7 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from prometheus_client import start_http_server
 from prometheus_fastapi_instrumentator import Instrumentator
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.daily import DailyService
@@ -19,9 +19,7 @@ from backend.errors import ApiError, ErrorCode
 from backend.practice import PracticeService
 from backend.routes import register_routes
 from backend.services import (
-    COOKIE,
     load_context,
-    player,
     resolve_secure_cookie,
     session_dependency_factory,
 )
@@ -47,7 +45,6 @@ def create_app(engine=None, today=None, secure_cookie=None):
         metrics_server = start_http_server(int(metrics_port))[0] if metrics_port else None
         try:
             with database.connect() as connection:
-                connection.execute(text("SELECT 1"))
                 connection.execute(select(Puzzle.date).limit(1))
             yield
         finally:
@@ -57,10 +54,10 @@ def create_app(engine=None, today=None, secure_cookie=None):
                 database.dispose()
 
     app = FastAPI(title="Pixle API", version="0.1.0", lifespan=lifespan)
-    context = load_context(ROOT, database, current_date, secure_cookie)
+    context = load_context(ROOT, current_date, secure_cookie)
     session_dependency = session_dependency_factory(database)
-    daily_service = DailyService(context, player)
-    practice_service = PracticeService(context, player, daily_service.level_outputs)
+    daily_service = DailyService(context)
+    practice_service = PracticeService(context)
 
     @app.middleware("http")
     async def private_responses(request, call_next):

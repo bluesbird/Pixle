@@ -10,6 +10,7 @@ from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.catalog import PERSON_BYNAMES, normalize_answer
 from backend.database import Person, Player, Puzzle
 from backend.errors import ApiError, ErrorCode
 
@@ -20,14 +21,12 @@ COOKIE = "pixle_session"
 @dataclass
 class AppContext:
     root: Path
-    database: object
     current_date: object
     secure_cookie: bool
     portraits: dict[str, Path]
     people_records: dict[str, dict]
     targets: dict[str, str]
     target_ids: list[str]
-    target_count: int
     cycle_seed: str
     cycle_start_date: date | None
     levels_cache: dict[str, list[dict]] = field(default_factory=dict)
@@ -45,7 +44,7 @@ def resolve_secure_cookie(secure_cookie):
     return setting == "true"
 
 
-def load_context(root: Path, database, current_date, secure_cookie):
+def load_context(root: Path, current_date, secure_cookie):
     metadata_path = root / "people" / "metadata.json"
     metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
     targets_path = root / "puzzles" / "private" / "targets.json"
@@ -61,14 +60,12 @@ def load_context(root: Path, database, current_date, secure_cookie):
     cycle_start_date = date.fromisoformat(cycle_start_override) if cycle_start_override else None
     return AppContext(
         root=root,
-        database=database,
         current_date=current_date,
         secure_cookie=secure_cookie,
         portraits=portraits,
         people_records={person["id"]: person for person in metadata["people"]},
         targets=targets,
         target_ids=sorted(targets),
-        target_count=len(targets),
         cycle_seed=os.environ.get("PUZZLE_CYCLE_SEED", "pixle-cycle-v1"),
         cycle_start_date=cycle_start_date,
     )
@@ -101,7 +98,7 @@ def portrait_url(context: AppContext, person_id):
     return f"/api/people/{person_id}/photo"
 
 
-def ensure_catalogue_seeded(session, context: AppContext, normalizer, bynames_map):
+def ensure_catalogue_seeded(session, context: AppContext):
     missing_people = [
         person_id for person_id in context.target_ids
         if session.get(Person, person_id) is None
@@ -110,12 +107,12 @@ def ensure_catalogue_seeded(session, context: AppContext, normalizer, bynames_ma
         return
     for person_id in missing_people:
         record = context.people_records[person_id]
-        bynames = bynames_map.get(person_id, set())
+        bynames = PERSON_BYNAMES.get(person_id, set())
         aliases = sorted({
-            normalizer(record["name"]),
-            normalizer(record["wikipedia_title"]),
-            normalizer(record["id"]),
-            *(normalizer(value) for value in bynames),
+            normalize_answer(record["name"]),
+            normalize_answer(record["wikipedia_title"]),
+            normalize_answer(record["id"]),
+            *(normalize_answer(value) for value in bynames),
         })
         session.add(Person(id=record["id"], name=record["name"], aliases=aliases))
     session.flush()

@@ -10,20 +10,19 @@ from PIL import Image
 from sqlalchemy import select
 
 from backend.catalog import normalize_answer
+from backend.daily import level_outputs
 from backend.database import Person, Puzzle
 from backend.errors import ApiError, ErrorCode
 from backend.schemas import GameOutput, GuessOutput, LevelOutput
-from backend.services import portrait_url
+from backend.services import player, portrait_url
 
 
 PRACTICE_GRIDS = (8, 12, 24, 48, 96)
 
 
 class PracticeService:
-    def __init__(self, context, player, level_outputs):
+    def __init__(self, context):
         self.context = context
-        self.player = player
-        self.level_outputs = level_outputs
 
     def require_practice(self, existing_player, practice_id):
         game = self.context.practice_games.get(practice_id)
@@ -98,16 +97,11 @@ class PracticeService:
     def create_mosaic_practice(self, existing_player, source_puzzle):
         if source_puzzle is None:
             raise ApiError(404, ErrorCode.PRACTICE_UNAVAILABLE, "No mosaic puzzle is available for practice")
-        if isinstance(source_puzzle, Puzzle):
-            asset_id = source_puzzle.asset_id
-            target_id = source_puzzle.target_id
-            levels = source_puzzle.levels
-        else:
-            asset_id = source_puzzle["asset_id"]
-            target_id = source_puzzle["target_id"]
-            levels = source_puzzle["levels"]
+        asset_id = source_puzzle["asset_id"]
+        target_id = source_puzzle["target_id"]
+        levels = source_puzzle["levels"]
         practice_id = uuid4().hex
-        levels = self.level_outputs(asset_id, levels)
+        levels = level_outputs(asset_id, levels)
         with self.context.practice_lock:
             self.context.practice_games[practice_id] = {
                 "id": practice_id,
@@ -148,7 +142,7 @@ class PracticeService:
         return sources
 
     def start_practice_random(self, request: Request, session):
-        existing_player = self.player(session, request)
+        existing_player = player(session, request)
         current = session.get(Puzzle, self.context.current_date())
         source_puzzle = current or session.scalar(select(Puzzle).order_by(Puzzle.date.desc()))
         state = self.create_random_practice(
@@ -157,7 +151,7 @@ class PracticeService:
         return self.practice_output(session, state)
 
     def start_practice_mosaic(self, request: Request, session):
-        existing_player = self.player(session, request)
+        existing_player = player(session, request)
         published = list(session.scalars(select(Puzzle)))
         source_puzzles = [{
             "asset_id": puzzle.asset_id,
@@ -173,13 +167,13 @@ class PracticeService:
         return self.practice_output(session, state)
 
     def get_practice(self, practice_id: str, request: Request, session):
-        existing_player = self.player(session, request)
+        existing_player = player(session, request)
         with self.context.practice_lock:
             state = self.require_practice(existing_player, practice_id)
         return self.practice_output(session, state)
 
     def submit_practice_guess(self, practice_id: str, body, request: Request, session):
-        existing_player = self.player(session, request)
+        existing_player = player(session, request)
         answer = normalize_answer(body.guess)
         candidates = [p for p in session.scalars(select(Person)) if answer in p.aliases]
         if len(candidates) != 1:
@@ -209,7 +203,7 @@ class PracticeService:
         return self.practice_output(session, state)
 
     def skip_practice_guess(self, practice_id: str, body, request: Request, session):
-        existing_player = self.player(session, request)
+        existing_player = player(session, request)
         with self.context.practice_lock:
             state = self.require_practice(existing_player, practice_id)
             request_id = str(body.request_id)
@@ -233,7 +227,7 @@ class PracticeService:
         return self.practice_output(session, state)
 
     def practice_level(self, practice_id: str, level: int, request: Request, session):
-        existing_player = self.player(session, request)
+        existing_player = player(session, request)
         with self.context.practice_lock:
             state = self.require_practice(existing_player, practice_id)
             if level < 1 or level > len(state["levels"]):
@@ -245,7 +239,7 @@ class PracticeService:
         return RawResponse(content=data, media_type="image/jpeg")
 
     def practice_original(self, practice_id: str, request: Request, session):
-        existing_player = self.player(session, request)
+        existing_player = player(session, request)
         with self.context.practice_lock:
             state = self.require_practice(existing_player, practice_id)
         if state["status"] == "playing":

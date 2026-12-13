@@ -9,41 +9,40 @@ from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from backend.catalog import PERSON_BYNAMES, normalize_answer
+from backend.catalog import normalize_answer
 from backend.database import Game, Guess, Person, Player, Puzzle, Result
 from backend.errors import ApiError, ErrorCode
 from backend.schemas import GameOutput, GuessOutput, LevelOutput, PersonOutput, StatisticsOutput
-from backend.services import COOKIE, ensure_catalogue_seeded, portrait_url
+from backend.services import COOKIE, ensure_catalogue_seeded, player, portrait_url
+
+
+def level_outputs(puzzle_id, levels):
+    prefix = f"/puzzles/{puzzle_id}"
+    return [
+        LevelOutput(
+            level=entry["level"], grid=entry["grid"], width=entry["width"],
+            height=entry["height"], url=f"{prefix}/{entry['file']}"
+        )
+        for entry in levels
+    ]
 
 
 class DailyService:
-    def __init__(self, context, player):
+    def __init__(self, context):
         self.context = context
-        self.player = player
-
-    def level_outputs(self, puzzle_id, levels):
-        prefix = f"/puzzles/{puzzle_id}"
-        return [
-            LevelOutput(
-                level=entry["level"], grid=entry["grid"], width=entry["width"],
-                height=entry["height"], url=f"{prefix}/{entry['file']}"
-            )
-            for entry in levels
-        ]
 
     def puzzle_for(self, session, puzzle_date):
         if puzzle_date > self.context.current_date():
             raise ApiError(404, ErrorCode.PUZZLE_NOT_FOUND, "Puzzle not available")
         puzzle = session.get(Puzzle, puzzle_date)
         if puzzle is None:
-            ensure_catalogue_seeded(session, self.context, normalize_answer, PERSON_BYNAMES)
+            ensure_catalogue_seeded(session, self.context)
             start = self.context.cycle_start_date or session.scalar(select(func.min(Puzzle.date)))
             if start is None:
                 start = puzzle_date
             if puzzle_date >= start:
                 offset = (puzzle_date - start).days
-                cycle = offset // self.context.target_count
-                index = offset % self.context.target_count
+                cycle, index = divmod(offset, len(self.context.target_ids))
                 order = self.context.cycle_cache.get(cycle)
                 if order is None:
                     order = self.context.target_ids.copy()
@@ -77,7 +76,7 @@ class DailyService:
     def game_output(self, session, puzzle, game):
         attempts = game.attempts if game else 0
         status = game.status if game else "playing"
-        levels = self.level_outputs(puzzle.asset_id, puzzle.levels)
+        levels = level_outputs(puzzle.asset_id, puzzle.levels)
         maximum = len(levels)
         level_index = attempts if status == "playing" else max(0, attempts - 1)
         level = levels[min(level_index, maximum - 1)]
@@ -106,7 +105,7 @@ class DailyService:
         )
 
     def retrieve(self, puzzle_date, request, session):
-        existing_player = self.player(session, request)
+        existing_player = player(session, request)
         puzzle = self.puzzle_for(session, puzzle_date)
         game = session.scalar(select(Game).where(
             Game.player_id == existing_player.token_hash, Game.puzzle_date == puzzle_date
@@ -119,7 +118,7 @@ class DailyService:
     def create_session(self, request: Request, response: Response, session):
         token = request.cookies.get(COOKIE)
         if token:
-            self.player(session, request)
+            player(session, request)
             return {"status": "ready"}
         token = secrets.token_urlsafe(32)
         session.add(Player(token_hash=hashlib.sha256(token.encode()).hexdigest()))
@@ -129,7 +128,7 @@ class DailyService:
         return {"status": "ready"}
 
     def people(self, session):
-        ensure_catalogue_seeded(session, self.context, normalize_answer, PERSON_BYNAMES)
+        ensure_catalogue_seeded(session, self.context)
         return [PersonOutput(id=p.id, name=p.name)
                 for p in session.scalars(select(Person).order_by(Person.name))]
 
@@ -140,7 +139,7 @@ class DailyService:
         return FileResponse(path, media_type="image/jpeg")
 
     def daily_original(self, puzzle_date: date, request: Request, session):
-        existing_player = self.player(session, request)
+        existing_player = player(session, request)
         puzzle = self.puzzle_for(session, puzzle_date)
         game = session.scalar(select(Game).where(
             Game.player_id == existing_player.token_hash, Game.puzzle_date == puzzle_date
@@ -155,7 +154,7 @@ class DailyService:
     def submit_guess(self, puzzle_date: date, body, request: Request, session):
         if puzzle_date != self.context.current_date():
             raise ApiError(409, ErrorCode.NOT_TODAYS_PUZZLE, "Guesses are accepted only for today's UTC puzzle")
-        existing_player = self.player(session, request, lock=True)
+        existing_player = player(session, request, lock=True)
         puzzle = self.puzzle_for(session, puzzle_date)
         answer = normalize_answer(body.guess)
         candidates = [p for p in session.scalars(select(Person)) if answer in p.aliases]
@@ -201,7 +200,7 @@ class DailyService:
     def skip_guess(self, puzzle_date: date, body, request: Request, session):
         if puzzle_date != self.context.current_date():
             raise ApiError(409, ErrorCode.NOT_TODAYS_PUZZLE, "Guesses are accepted only for today's UTC puzzle")
-        existing_player = self.player(session, request, lock=True)
+        existing_player = player(session, request, lock=True)
         puzzle = self.puzzle_for(session, puzzle_date)
         game = session.scalar(select(Game).where(
             Game.player_id == existing_player.token_hash, Game.puzzle_date == puzzle_date
@@ -233,7 +232,7 @@ class DailyService:
         return output
 
     def statistics(self, request: Request, session):
-        existing_player = self.player(session, request)
+        existing_player = player(session, request)
         played, total_score = session.execute(
             select(func.count(Result.game_id), func.coalesce(func.sum(Result.score), 0))
             .join(Game, Game.id == Result.game_id).where(Game.player_id == existing_player.token_hash)

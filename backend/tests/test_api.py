@@ -16,10 +16,11 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateTable
 
-from backend.app import COOKIE, create_app
+from backend.app import create_app
 from backend.catalog import ROOT, configure_puzzle, normalize_answer
 from backend.database import Base, Game, Guess, Person, Player, Puzzle, Result, make_engine
 from backend.manage import alembic_config, migrate
+from backend.services import COOKIE
 
 
 DAY = date(2026, 10, 28)
