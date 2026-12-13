@@ -1,10 +1,16 @@
 import { z } from "zod";
 
 const publicPath = z.string().regex(/^\/puzzles\/[a-f0-9]{24}\/(?:level-\d+\.jpg|credits\.md)$/);
-const practicePhotoPath = z.string().regex(/^\/api\/people\/[a-z0-9-]+\/photo$/);
+const portraitPath = z.string().regex(/^\/api\/people\/[a-z0-9-]+\/photo$/);
 const practiceLevelPath = z.string().regex(/^\/api\/practice\/[a-f0-9]{32}\/level-\d+\.jpg$/);
-const levelPath = z.union([publicPath, practicePhotoPath, practiceLevelPath]);
 const creditsPath = z.union([publicPath, z.literal("/api/people")]);
+const levelSchema = z.object({
+  level: z.number().int().positive(),
+  grid: z.number().int().positive(),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  url: z.union([publicPath, practiceLevelPath]),
+});
 export const gameSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   puzzle_id: z.string().regex(/^(?:[a-f0-9]{24}|practice-[a-f0-9]{16})$/),
@@ -12,26 +18,14 @@ export const gameSchema = z.object({
   status: z.enum(["playing", "won", "lost"]),
   attempts: z.number().int().nonnegative(),
   max_attempts: z.number().int().positive(),
-  level: z.object({
-    level: z.number().int().positive(),
-    grid: z.number().int().positive(),
-    width: z.number().int().positive(),
-    height: z.number().int().positive(),
-    url: levelPath,
-  }),
-  levels: z.array(z.object({
-    level: z.number().int().positive(),
-    grid: z.number().int().positive(),
-    width: z.number().int().positive(),
-    height: z.number().int().positive(),
-    url: levelPath,
-  })).min(1),
+  level: levelSchema,
+  levels: z.array(levelSchema).min(1),
   guesses: z.array(z.object({
     attempt: z.number().int().positive(), name: z.string(), correct: z.boolean(),
   })),
   credits_url: creditsPath,
   practice_id: z.string().regex(/^[a-f0-9]{32}$/).optional(),
-  original_image_url: practicePhotoPath.optional(),
+  original_image_url: portraitPath.optional(),
   score: z.number().int().nonnegative().optional(),
   answer: z.string().optional(),
 });
@@ -114,8 +108,8 @@ function wait(ms: number) {
 async function request<T>(path: string, schema: z.ZodType<T>, body?: unknown): Promise<T> {
   const isRead = body === undefined;
   const maxAttempts = isRead ? 3 : 1;
-  let response: Response | null = null;
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+  let response: Response;
+  for (let attempt = 1; ; attempt++) {
     try {
       response = await fetch(path, {
         credentials: "same-origin",
@@ -132,7 +126,6 @@ async function request<T>(path: string, schema: z.ZodType<T>, body?: unknown): P
       await wait(500 * attempt);
     }
   }
-  if (response === null) throw new ApiError(0, CONNECTION_LOST);
   if (!response.ok) {
     const code = await errorCode(response);
     throw new ApiError(response.status, errorText(response.status, code), code);
