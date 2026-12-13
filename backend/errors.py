@@ -17,7 +17,6 @@ class ErrorCode(StrEnum):
     GAME_FINISHED = "game_finished"
     ALREADY_GUESSED = "already_guessed"
     REQUEST_ID_REUSED = "request_id_reused"
-    SKIP_UNAVAILABLE = "skip_unavailable"
     DATABASE_UNAVAILABLE = "database_unavailable"
 
 

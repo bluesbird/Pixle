@@ -273,11 +273,24 @@ class ApiTests(unittest.TestCase):
         skip_id, guess_id = str(uuid4()), str(uuid4())
         skipped = self.practice_skip(practice_id, skip_id).json()
         self.assertEqual(self.practice_skip(practice_id, skip_id).json(), skipped)
-        self.assertEqual(self.practice_guess(practice_id, "Adele", skip_id).json(), skipped)
+        self.assertError(self.practice_guess(practice_id, "Adele", skip_id), 409, "request_id_reused")
         guessed = self.practice_guess(practice_id, "Adele", guess_id).json()
         self.assertEqual(guessed["attempts"], 2)
         self.assertEqual(self.practice_guess(practice_id, "Adele", guess_id).json(), guessed)
         self.assertError(self.practice_guess(practice_id, "Beyonce", guess_id), 409, "request_id_reused")
+        self.assertError(self.practice_skip(practice_id, guess_id), 409, "request_id_reused")
+        self.assertError(self.practice_guess(practice_id, "Adele"), 409, "already_guessed")
+        self.assertEqual(self.client.get(f"/api/practice/{practice_id}").json()["attempts"], 2)
+
+    def test_practice_skip_works_with_only_the_target_in_the_catalogue(self):
+        target = "albert-einstein"
+        with Session(self.engine) as session, session.begin():
+            session.execute(delete(Puzzle))
+            session.execute(delete(Person).where(Person.id != target))
+        practice = self.client.post("/api/practice/mosaic").json()
+        response = self.practice_skip(practice["practice_id"])
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["attempts"], 1)
 
     def test_first_and_last_guess_scoring(self):
         self.assertEqual(self.guess("albert-einstein").json()["score"], 500)

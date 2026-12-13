@@ -10,7 +10,7 @@ from fastapi.responses import Response as RawResponse
 from PIL import Image
 from sqlalchemy import select
 
-from backend.catalog import normalize_answer, resolve_person
+from backend.catalog import resolve_person
 from backend.daily import finish_status, level_outputs, manifest_levels, visible_level
 from backend.database import Person, Puzzle
 from backend.errors import ApiError, ErrorCode
@@ -166,13 +166,12 @@ class PracticeService:
             state = self.require_practice(existing_player, practice_id)
             request_id = str(body.request_id)
             if request_id in state.requests:
-                previous = state.requests[request_id]
-                if previous is not None and previous != person.id:
+                if state.requests[request_id] != person.id:
                     raise ApiError(409, ErrorCode.REQUEST_ID_REUSED, "Request ID was already used for a different guess")
                 return self.practice_output(session, state)
             if state.status != "playing":
                 raise ApiError(409, ErrorCode.GAME_FINISHED, "This practice game is already finished")
-            if any(guess.name == person.name for guess in state.guesses):
+            if person.id in state.requests.values():
                 raise ApiError(409, ErrorCode.ALREADY_GUESSED, "This person has already been guessed")
             state.attempts += 1
             correct = person.id == state.target_id
@@ -190,14 +189,11 @@ class PracticeService:
             state = self.require_practice(existing_player, practice_id)
             request_id = str(body.request_id)
             if request_id in state.requests:
+                if state.requests[request_id] is not None:
+                    raise ApiError(409, ErrorCode.REQUEST_ID_REUSED, "Request ID was already used for a guess")
                 return self.practice_output(session, state)
             if state.status != "playing":
                 raise ApiError(409, ErrorCode.GAME_FINISHED, "This practice game is already finished")
-            used = {normalize_answer(guess.name) for guess in state.guesses if not guess.skipped}
-            candidates = [p for p in session.scalars(select(Person).order_by(Person.name))
-                          if p.id != state.target_id and normalize_answer(p.name) not in used]
-            if not candidates:
-                raise ApiError(409, ErrorCode.SKIP_UNAVAILABLE, "No skip is possible in this state")
             state.attempts += 1
             state.guesses.append(GuessOutput(
                 attempt=state.attempts, skipped=True, correct=False

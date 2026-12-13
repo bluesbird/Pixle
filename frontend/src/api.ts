@@ -80,7 +80,6 @@ const MESSAGES_BY_CODE: Partial<Record<string, string>> = {
   game_finished: "This round is already finished. Refresh your progress to see the result.",
   already_guessed: "You have already guessed this person. Try another name.",
   request_id_reused: "This guess conflicts with your saved game. Refresh your progress before continuing.",
-  skip_unavailable: "Skipping is not possible right now. Make a guess instead.",
 };
 
 /** Fallbacks for responses without a known code, such as from a proxy. */
