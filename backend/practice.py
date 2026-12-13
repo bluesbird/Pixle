@@ -14,7 +14,7 @@ from backend.daily import finish_status, level_outputs, manifest_levels, visible
 from backend.database import Person, Puzzle
 from backend.errors import ApiError, ErrorCode
 from backend.schemas import GameOutput, GuessOutput, LevelOutput
-from backend.services import player, portrait_url
+from backend.services import player, portrait_path, portrait_url
 
 
 PRACTICE_GRIDS = (8, 12, 24, 48, 96)
@@ -74,11 +74,8 @@ class PracticeService:
         target_id = random.choice(choices)
         practice_id = uuid4().hex
         puzzle_id = f"practice-{practice_id[:16]}"
-        portrait = self.context.portraits.get(target_id)
-        if portrait is None or not portrait.exists():
-            raise ApiError(404, ErrorCode.IMAGE_NOT_FOUND, "Portrait not found")
         level_files = {}
-        with Image.open(portrait) as original:
+        with Image.open(portrait_path(self.context, target_id)) as original:
             source = original.convert("RGB").resize((768, 768), Image.Resampling.LANCZOS)
             for index, grid in enumerate(PRACTICE_GRIDS, start=1):
                 reduced = source.resize((grid, grid), Image.Resampling.BILINEAR)

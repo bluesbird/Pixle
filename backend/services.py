@@ -89,6 +89,13 @@ def player(session, request: Request, lock=False):
     return existing
 
 
+def portrait_path(context: AppContext, person_id):
+    path = context.portraits.get(person_id)
+    if path is None or not path.exists():
+        raise ApiError(404, ErrorCode.IMAGE_NOT_FOUND, "Portrait not found")
+    return path
+
+
 def portrait_url(context: AppContext, person_id):
     if person_id not in context.portraits:
         raise ApiError(404, ErrorCode.IMAGE_NOT_FOUND, "Portrait is not available")

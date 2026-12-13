@@ -299,6 +299,7 @@ class ApiTests(unittest.TestCase):
         self.assertError(self.guess("not-a-person"), 422, "unknown_person")
         self.assertError(self.client.get("/api/practice/" + "0" * 32), 404, "practice_not_found")
         self.assertError(self.client.get(f"/api/puzzles/{DAY + timedelta(days=1)}"), 404, "puzzle_not_found")
+        self.assertError(self.client.get("/api/people/nobody/photo"), 404, "image_not_found")
         request_id = str(uuid4())
         self.guess("Adele", request_id)
         self.assertError(self.guess("Beyonce", request_id), 409, "request_id_reused")

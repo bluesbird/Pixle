@@ -13,7 +13,7 @@ from backend.catalog import resolve_person
 from backend.database import Game, Guess, Person, Player, Puzzle, Result
 from backend.errors import ApiError, ErrorCode
 from backend.schemas import GameOutput, GuessOutput, LevelOutput, PersonOutput, StatisticsOutput
-from backend.services import COOKIE, ensure_catalogue_seeded, player, portrait_url
+from backend.services import COOKIE, ensure_catalogue_seeded, player, portrait_path, portrait_url
 
 
 def level_outputs(puzzle_id, levels):
@@ -148,10 +148,7 @@ class DailyService:
                 for p in session.scalars(select(Person).order_by(Person.name))]
 
     def person_photo(self, person_id: str):
-        path = self.context.portraits.get(person_id)
-        if path is None or not path.exists():
-            raise ApiError(404, ErrorCode.IMAGE_NOT_FOUND, "Portrait not found")
-        return FileResponse(path, media_type="image/jpeg")
+        return FileResponse(portrait_path(self.context, person_id), media_type="image/jpeg")
 
     def submit_guess(self, puzzle_date: date, body, request: Request, session):
         if puzzle_date != self.context.current_date():
