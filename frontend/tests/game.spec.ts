@@ -395,6 +395,19 @@ test("random practice rounds are unscored and replayable", async ({ page }) => {
   await expect(pixlePractice).toHaveAttribute("aria-pressed", "true");
 });
 
+test("a detail level picked after one round does not carry over to the next", async ({ page }) => {
+  await mockApi(page);
+  await openGame(page);
+  await guess(page, "Albert Einstein");
+  await page.getByRole("button", { name: "Show detail level 1" }).click();
+  await expect(page.getByRole("img", { name: /detail level 1/ })).toBeVisible();
+  await page.getByRole("button", { name: "Pixle practice" }).click();
+  await expect(page.getByRole("img", { name: /detail level 1/ })).toBeVisible();
+  await guess(page, "Tom Hanks");
+  await expect(page.getByRole("img", { name: /original portrait/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: "THE BIG PICTURE" })).toHaveAttribute("aria-pressed", "true");
+});
+
 test("random mosaic practice mode can be started", async ({ page }) => {
   await mockApi(page);
   await openGame(page);

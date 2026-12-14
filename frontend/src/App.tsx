@@ -6,7 +6,7 @@ import { HeaderActions } from "./components/HeaderActions";
 import { HowToModal, markHowToSeen } from "./components/HowToModal";
 import { MosaicCard } from "./components/MosaicCard";
 import { PlayPanel } from "./components/PlayPanel";
-import { practiceKind, type Preview } from "./game";
+import { isFinished, practiceKind, roundKey, type Preview } from "./game";
 import { useGame } from "./hooks/useGame";
 import { useSyncedHeight } from "./hooks/useSyncedHeight";
 import { useTheme } from "./hooks/useTheme";
@@ -22,22 +22,19 @@ export function App() {
   const theme = useTheme();
   const play = useGame({ autoLoad: !isAboutPage });
   const { game } = play;
-  const [preview, setPreview] = useState<Preview>(1);
+  const [picked, setPicked] = useState<{ round: string; preview: Preview } | null>(null);
   const [showHowTo, setShowHowTo] = useState(false);
   const mosaicCard = useRef<HTMLElement>(null);
   const panelMinHeight = useSyncedHeight(mosaicCard);
   const activePractice = practiceKind(game);
+  const round = game ? roundKey(game) : "";
+  // While playing, show the current level; once finished, the player's pick for this round or the original portrait.
+  const preview: Preview = !game ? 1 : !isFinished(game) ? game.level.level :
+    picked?.round === round ? picked.preview : "original";
 
   useEffect(() => {
     if (markHowToSeen()) setShowHowTo(true);
   }, []);
-
-  // While playing, show the current level; once finished, the original portrait.
-  useEffect(() => {
-    if (!game) return;
-    if (game.status === "playing") setPreview(game.level.level);
-    else setPreview("original");
-  }, [game?.puzzle_id, game?.practice_id, game?.status, game?.level.level, game?.original_image_url]);
 
   const headerActions = (className: string) =>
     <HeaderActions className={className} darkMode={theme.darkMode} onToggleTheme={theme.toggle} onShowHelp={() => setShowHowTo(true)} />;
@@ -71,7 +68,7 @@ export function App() {
 
       <div className="game-layout">
         <MosaicCard ref={mosaicCard} game={game} loading={play.loading} preview={preview} />
-        <PlayPanel play={play} preview={preview} onPreview={setPreview}
+        <PlayPanel play={play} preview={preview} onPreview={(preview) => setPicked({ round, preview })}
           storageError={play.storageError || theme.storageError}
           minHeight={panelMinHeight} autoFocusGuess={!showHowTo} />
       </div>

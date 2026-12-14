@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { Game, Stats } from "../api";
-import { isFinished, practiceKind, type Preview } from "../game";
+import { isFinished, practiceKind, roundKey, type Preview } from "../game";
 import type { GameState } from "../hooks/useGame";
 import { GuessForm } from "./GuessForm";
 
@@ -37,7 +37,7 @@ export function PlayPanel({ play, preview, onPreview, storageError, minHeight, a
       <RevealProgress game={game} preview={preview} onPreview={onPreview} />
       {finished ?
         <RoundResult game={game} busy={busy} onPlayNext={() => void play.startPractice(practiceKind(game) ?? "random")} /> :
-        <GuessForm key={`${game.puzzle_id}:${game.practice_id ?? ""}`}
+        <GuessForm key={roundKey(game)}
           game={game} people={play.people} pending={pending}
           disabled={loading || busy} busy={busy} autoFocus={autoFocusGuess}
           onGuess={play.submitGuess} onRetry={play.retryPending} onSkip={play.skip} onEdit={play.clearError} />}

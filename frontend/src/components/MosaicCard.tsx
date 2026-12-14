@@ -11,17 +11,37 @@ type Props = {
 
 type ImageState = "loading" | "ready" | "error";
 
-/** The puzzle image at the selected reveal level, with loading and retry states. */
+/** The card around the puzzle image, with a placeholder until a round has loaded. */
 export function MosaicCard({ ref, game, loading, preview }: Props) {
+  usePreloadedImages(game);
+
+  const outcome = game?.status === "won" ? " won" : game?.status === "lost" ? " lost" : "";
+  return <section ref={ref} className={`mosaic-card${outcome}`}
+    aria-label={game?.mode === "practice" ? "Practice face" : "Daily mosaic"}>
+    <div className="card-heading">
+      <span>{!game || game.mode === "daily" ?
+        <time dateTime={game?.date ?? ""}>{game ? formatPuzzleDate(game.date) : "Today's puzzle"}</time> :
+        "Practice mode"}</span>
+      <span className="live-tag">{game?.mode === "practice" ? "PRACTICE / UNSCORED" : "DAILY / UTC"}</span>
+    </div>
+    {game ? <MosaicImage game={game} loading={loading} preview={preview} /> : <>
+      <div className="mosaic-frame" aria-busy={loading}>
+        <div className="placeholder" role="status">{loading ? "Preparing today's mosaic..." : "Your image will appear here."}</div>
+      </div>
+      <div className="mosaic-caption"><span>Made of familiar faces</span></div>
+    </>}
+  </section>;
+}
+
+/** The selected reveal level, or the original portrait after the round, with loading and retry states. */
+function MosaicImage({ game, loading, preview }: { game: Game; loading: boolean; preview: Preview }) {
   const [imageState, setImageState] = useState<ImageState>("loading");
   const [imageRetry, setImageRetry] = useState(0);
   const image = useRef<HTMLImageElement>(null);
 
-  const showOriginal = preview === "original" && game !== null && isFinished(game);
-  const selectedLevel = !game || preview === "original" ? null :
-    game.levels.find((level) => level.level === preview) ?? game.level;
-  const imageUrl = !game ? "" : showOriginal ? game.original_image_url : (selectedLevel?.url ?? game.level.url);
-  const imageLevel = selectedLevel?.level ?? game?.level.level ?? 1;
+  const level = game.levels.find((level) => level.level === preview) ?? game.level;
+  const originalUrl = preview === "original" && isFinished(game) ? game.original_image_url : null;
+  const imageUrl = originalUrl ?? level.url;
 
   useEffect(() => {
     setImageState("loading");
@@ -35,39 +55,27 @@ export function MosaicCard({ ref, game, loading, preview }: Props) {
     if (element.complete) setImageState(element.naturalWidth > 0 ? "ready" : "error");
   }, [imageUrl, imageRetry, imageState]);
 
-  usePreloadedImages(game);
-
-  const outcome = game?.status === "won" ? " won" : game?.status === "lost" ? " lost" : "";
-  return <section ref={ref} className={`mosaic-card${outcome}`}
-    aria-label={game?.mode === "practice" ? "Practice face" : "Daily mosaic"}>
-    <div className="card-heading">
-      <span>{!game || game.mode === "daily" ?
-        <time dateTime={game?.date ?? ""}>{game ? formatPuzzleDate(game.date) : "Today's puzzle"}</time> :
-        "Practice mode"}</span>
-      <span className="live-tag">{game?.mode === "practice" ? "PRACTICE / UNSCORED" : "DAILY / UTC"}</span>
-    </div>
+  return <>
     <div className="mosaic-frame" aria-busy={loading || imageState === "loading"}>
-      {game ? <>
-        <img key={`${imageUrl}-${imageRetry}`}
-          ref={image}
-          src={`${imageUrl}${imageRetry ? `?retry=${imageRetry}` : ""}`}
-          alt={preview === "original" ?
-            "Original portrait revealed after finishing the game." :
-            `Photo reveal, detail level ${imageLevel} of ${game.max_attempts}. Identify the hidden person.`}
-          width={selectedLevel?.width ?? game.level.width} height={selectedLevel?.height ?? game.level.height}
-          onLoad={() => setImageState("ready")} onError={() => setImageState("error")} />
-        {imageState === "loading" && <div className="image-overlay" role="status">Loading image...</div>}
-        {imageState === "error" && <div className="image-overlay">
-          <p role="alert">The image could not load.</p>
-          <button onClick={() => { setImageState("loading"); setImageRetry((value) => value + 1); }}>Retry image</button>
-        </div>}
-      </> : <div className="placeholder" role="status">{loading ? "Preparing today's mosaic..." : "Your image will appear here."}</div>}
+      <img key={`${imageUrl}-${imageRetry}`}
+        ref={image}
+        src={`${imageUrl}${imageRetry ? `?retry=${imageRetry}` : ""}`}
+        alt={originalUrl ?
+          "Original portrait revealed after finishing the game." :
+          `Photo reveal, detail level ${level.level} of ${game.max_attempts}. Identify the hidden person.`}
+        width={level.width} height={level.height}
+        onLoad={() => setImageState("ready")} onError={() => setImageState("error")} />
+      {imageState === "loading" && <div className="image-overlay" role="status">Loading image...</div>}
+      {imageState === "error" && <div className="image-overlay">
+        <p role="alert">The image could not load.</p>
+        <button onClick={() => { setImageState("loading"); setImageRetry((value) => value + 1); }}>Retry image</button>
+      </div>}
     </div>
     <div className="mosaic-caption">
-      <span>{game ? (preview === "original" ? "Original portrait" : `Detail ${imageLevel} / ${game.max_attempts}`) : "Made of familiar faces"}</span>
-      {game && <a href={game.credits_url} target="_blank" rel="noreferrer">Photo credits <span aria-hidden="true">&#8599;</span></a>}
+      <span>{originalUrl ? "Original portrait" : `Detail ${level.level} / ${game.max_attempts}`}</span>
+      <a href={game.credits_url} target="_blank" rel="noreferrer">Photo credits <span aria-hidden="true">&#8599;</span></a>
     </div>
-  </section>;
+  </>;
 }
 
 /** Warms the browser cache so later reveal levels appear without a delay. */

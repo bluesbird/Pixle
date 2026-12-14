@@ -36,6 +36,11 @@ export function matchPeople(query: string, people: Person[], guesses: Game["gues
   }).slice(0, MAX_SUGGESTIONS);
 }
 
+/** Identifies one round: the daily puzzle, or one practice game. */
+export function roundKey(game: Game) {
+  return `${game.puzzle_id}:${game.practice_id ?? ""}`;
+}
+
 export function practiceKind(game: Game | null): PracticeKind | null {
   if (game?.mode !== "practice") return null;
   return game.puzzle_id.startsWith("practice-") ? "random" : "mosaic";

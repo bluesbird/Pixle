@@ -67,6 +67,7 @@ export const pendingSchema = z.discriminatedUnion("mode", [
 ]);
 export type Pending = z.infer<typeof pendingSchema>;
 export type PracticeKind = "random" | "mosaic";
+const sessionSchema = z.object({ status: z.literal("ready") });
 
 const UNAVAILABLE = "The game service is temporarily unavailable. Please try again.";
 
@@ -159,8 +160,6 @@ async function request<T>(path: string, schema: z.ZodType<T>, body?: unknown): P
 export function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong. Please try again.";
 }
-
-const sessionSchema = z.object({ status: z.literal("ready") });
 
 /** The game endpoints. Writes are sent once; reads retry on network errors (see `request`). */
 export const gameApi = {
