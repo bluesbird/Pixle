@@ -11,6 +11,8 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from alembic import command
+from alembic.autogenerate import compare_metadata
+from alembic.runtime.migration import MigrationContext
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects import postgresql
@@ -552,6 +554,27 @@ class StartupVerificationTests(unittest.TestCase):
     def test_startup_refuses_a_target_map_that_points_at_another_person(self):
         with self.assertRaisesRegex(ValueError, "does not show adele"):
             load_context(self.root_with_one_target("adele"), lambda: DAY, False)
+
+
+class MigrationTests(unittest.TestCase):
+    def test_migrations_create_the_schema_the_models_describe(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        engine = make_engine(os.environ.get("PIXLE_TEST_DATABASE_URL")
+                             or "sqlite:///" + str(Path(temporary.name) / "migrated.db"))
+        self.addCleanup(engine.dispose)
+        with engine.connect() as connection:
+            if engine.dialect.name == "postgresql":
+                schema = "pixle_migrations_" + uuid4().hex
+                connection.execute(text(f'CREATE SCHEMA "{schema}"'))
+                connection.execute(text(f'SET LOCAL search_path TO "{schema}"'))
+            config = alembic_config(engine)
+            config.attributes["connection"] = connection
+            command.upgrade(config, "head")
+            context = MigrationContext.configure(connection, opts={"compare_type": True})
+            differences = compare_metadata(context, Base.metadata)
+            connection.rollback()
+        self.assertEqual(differences, [])
 
 
 class SkipMigrationTests(unittest.TestCase):
