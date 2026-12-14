@@ -12,52 +12,78 @@ const people = [
 const tinyImage = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+qfkAAAAASUVORK5CYII=", "base64");
 
 type Submission = { guess: string; request_id: string };
+type MockGuess = { attempt: number; skipped: false; name: string; correct: boolean } |
+  { attempt: number; skipped: true; correct: false };
+type MockLevel = { level: number; grid: number; width: number; height: number; url: string };
+
+/** One mocked round: the turn rules both modes share, as the server applies them. */
+function mockRound(targetId: string) {
+  const guesses: MockGuess[] = [];
+  const requests = new Set<string>();
+  return {
+    guesses,
+    reset() {
+      guesses.length = 0;
+      requests.clear();
+    },
+    skip(requestId: string) {
+      if (requests.has(requestId)) return;
+      guesses.push({ attempt: guesses.length + 1, skipped: true, correct: false });
+      requests.add(requestId);
+    },
+    /** Records a new guess, or returns the error response the server would send. */
+    guess(body: Submission): { status: number; json: object } | "recorded" | "replayed" {
+      if (requests.has(body.request_id)) return "replayed";
+      const person = people.find((p) => p.name.toLowerCase() === body.guess.toLowerCase());
+      if (!person) return { status: 422, json: { detail: "Unknown", code: "unknown_person" } };
+      if (guesses.some((g) => !g.skipped && g.name === person.name)) {
+        return { status: 409, json: { detail: "Duplicate", code: "already_guessed" } };
+      }
+      guesses.push({ attempt: guesses.length + 1, skipped: false, name: person.name, correct: person.id === targetId });
+      requests.add(body.request_id);
+      return "recorded";
+    },
+    view(levels: MockLevel[]) {
+      const won = guesses.at(-1)?.correct ?? false;
+      const status = won ? "won" : guesses.length === 5 ? "lost" : "playing";
+      const level = Math.min(status === "playing" ? guesses.length + 1 : Math.max(1, guesses.length), 5);
+      return { status, attempts: guesses.length, max_attempts: 5, level: levels[level - 1], levels, guesses };
+    },
+  };
+}
 
 async function mockApi(page: Page, options: { empty?: boolean; commitAndDrop?: boolean } = {}) {
-  type MockGuess = { attempt: number; skipped: false; name: string; correct: boolean } |
-    { attempt: number; skipped: true; correct: false };
-  const guesses: MockGuess[] = [];
-  const requests = new Map<string, string>();
-  const practiceRequests = new Map<string, string>();
-  const submissions: Submission[] = [];
-  const practiceGuesses: MockGuess[] = [];
-  const practiceId = "abcdef0123456789abcdef0123456789";
+  const daily = mockRound("albert-einstein");
   const practiceTarget = "tom-hanks";
+  const practiceRound = mockRound(practiceTarget);
+  const submissions: Submission[] = [];
+  const practiceId = "abcdef0123456789abcdef0123456789";
   let dropped = false;
   let failDaily = false;
   let practiceExpired = false;
   const levels = [8, 12, 24, 48, 96].map((grid, index) => ({
     level: index + 1, grid, width: 768, height: 768, url: `/puzzles/${puzzleId}/level-0${index + 1}.jpg`,
   }));
+  const practiceLevels = levels.map((level) => ({ ...level, url: `/api/practice/${practiceId}/level-0${level.level}.jpg` }));
   await page.route(`**/puzzles/${puzzleId}/level-*.jpg*`, (route) => {
     route.fulfill({ status: 200, body: tinyImage, contentType: "image/png" });
   });
   const current = () => {
-    const won = guesses.at(-1)?.correct ?? false;
-    const status = won ? "won" : guesses.length === 5 ? "lost" : "playing";
-    const level = Math.min(status === "playing" ? guesses.length + 1 : Math.max(1, guesses.length), 5);
+    const round = daily.view(levels);
     return {
-      date: "2026-10-28", puzzle_id: puzzleId, mode: "daily", status, attempts: guesses.length, max_attempts: 5,
-      level: levels[level - 1], levels,
-      guesses, credits_url: `/puzzles/${puzzleId}/credits.md`,
-      ...(status === "playing" ? {} : {
-        answer: "Albert Einstein", score: won ? (6 - guesses.length) * 100 : 0,
+      date: "2026-10-28", puzzle_id: puzzleId, mode: "daily", ...round, credits_url: `/puzzles/${puzzleId}/credits.md`,
+      ...(round.status === "playing" ? {} : {
+        answer: "Albert Einstein", score: round.status === "won" ? (6 - round.attempts) * 100 : 0,
         original_image_url: "/api/people/albert-einstein/photo",
       }),
     };
   };
   const practice = () => {
-    const won = practiceGuesses.at(-1)?.correct ?? false;
-    const status = won ? "won" : practiceGuesses.length === 5 ? "lost" : "playing";
-    const level = Math.min(status === "playing" ? practiceGuesses.length + 1 : Math.max(1, practiceGuesses.length), 5);
-    const practiceLevels = [8, 12, 24, 48, 96].map((grid, index) => ({
-      level: index + 1, grid, width: 768, height: 768, url: `/api/practice/${practiceId}/level-0${index + 1}.jpg`,
-    }));
+    const round = practiceRound.view(practiceLevels);
     return {
-      date: "2026-10-28", puzzle_id: "practice-abcdef0123456789", mode: "practice",
-      practice_id: practiceId, status, attempts: practiceGuesses.length, max_attempts: 5,
-      level: practiceLevels[level - 1], levels: practiceLevels, guesses: practiceGuesses, credits_url: "/api/people",
-      ...(status === "playing" ? {} : { answer: "Tom Hanks", original_image_url: `/api/people/${practiceTarget}/photo` }),
+      date: "2026-10-28", puzzle_id: "practice-abcdef0123456789", mode: "practice", practice_id: practiceId,
+      ...round, credits_url: "/api/people",
+      ...(round.status === "playing" ? {} : { answer: "Tom Hanks", original_image_url: `/api/people/${practiceTarget}/photo` }),
     };
   };
   await page.route("**/api/**", async (route) => {
@@ -82,21 +108,19 @@ async function mockApi(page: Page, options: { empty?: boolean; commitAndDrop?: b
       return route.fulfill({ json: current() });
     }
     if (url.pathname === "/api/practice/random") {
-      practiceGuesses.length = 0;
-      practiceRequests.clear();
+      practiceRound.reset();
       return route.fulfill({ json: practice() });
     }
     if (url.pathname === "/api/practice/mosaic") {
-      practiceGuesses.length = 0;
-      practiceRequests.clear();
-      const daily = current();
+      practiceRound.reset();
+      const today = current();
       return route.fulfill({ json: {
-        ...daily,
+        ...today,
         mode: "practice",
         practice_id: practiceId,
         status: "playing",
         attempts: 0,
-        level: daily.levels[0],
+        level: today.levels[0],
         guesses: [],
         score: undefined,
         answer: undefined,
@@ -111,49 +135,28 @@ async function mockApi(page: Page, options: { empty?: boolean; commitAndDrop?: b
       const body = route.request().postDataJSON() as { request_id: string };
       submissions.push({ guess: "__skip__", request_id: body.request_id });
       if (url.pathname === `/api/practice/${practiceId}/skip`) {
-        if (!practiceRequests.has(body.request_id)) {
-          practiceGuesses.push({ attempt: practiceGuesses.length + 1, skipped: true, correct: false });
-          practiceRequests.set(body.request_id, "__skip__");
-        }
+        practiceRound.skip(body.request_id);
         return route.fulfill({ json: practice() });
       }
-      if (!requests.has(body.request_id)) {
-        guesses.push({ attempt: guesses.length + 1, skipped: true, correct: false });
-        requests.set(body.request_id, "__skip__");
-      }
+      daily.skip(body.request_id);
       return route.fulfill({ json: current() });
     }
     if (url.pathname.endsWith("/guesses")) {
       const body = route.request().postDataJSON() as Submission;
       submissions.push(body);
-      if (url.pathname === `/api/practice/${practiceId}/guesses`) {
-        if (!practiceRequests.has(body.request_id)) {
-          const person = people.find((p) => p.name.toLowerCase() === body.guess.toLowerCase());
-          if (!person) return route.fulfill({ status: 422, json: { detail: "Unknown", code: "unknown_person" } });
-          if (practiceGuesses.some((g) => !g.skipped && g.name === person.name)) {
-            return route.fulfill({ status: 409, json: { detail: "Duplicate", code: "already_guessed" } });
-          }
-          practiceGuesses.push({ attempt: practiceGuesses.length + 1, skipped: false, name: person.name, correct: person.id === practiceTarget });
-          practiceRequests.set(body.request_id, body.guess);
-        }
-        return route.fulfill({ json: practice() });
+      const practiceGuess = url.pathname === `/api/practice/${practiceId}/guesses`;
+      const outcome = (practiceGuess ? practiceRound : daily).guess(body);
+      if (typeof outcome === "object") return route.fulfill(outcome);
+      if (!practiceGuess && outcome === "recorded" && options.commitAndDrop && !dropped) {
+        dropped = true;
+        return route.abort("failed");
       }
-      if (!requests.has(body.request_id)) {
-        const person = people.find((p) => p.name.toLowerCase() === body.guess.toLowerCase());
-        if (!person) return route.fulfill({ status: 422, json: { detail: "Unknown", code: "unknown_person" } });
-        if (guesses.some((g) => !g.skipped && g.name === person.name)) {
-          return route.fulfill({ status: 409, json: { detail: "Duplicate", code: "already_guessed" } });
-        }
-        guesses.push({ attempt: guesses.length + 1, skipped: false, name: person.name, correct: person.id === "albert-einstein" });
-        requests.set(body.request_id, body.guess);
-        if (options.commitAndDrop && !dropped) { dropped = true; return route.abort("failed"); }
-      }
-      return route.fulfill({ json: current() });
+      return route.fulfill({ json: practiceGuess ? practice() : current() });
     }
     return route.fulfill({ status: 404 });
   });
   return {
-    submissions, guesses,
+    submissions, guesses: daily.guesses,
     setFailDaily: (value: boolean) => { failDaily = value; },
     expirePractice: () => { practiceExpired = true; },
   };
