@@ -191,7 +191,7 @@ test("keyboard suggestions, reveals, completion, and reload", async ({ page }) =
   const correctGuess = page.locator(".history .good-name");
   const progressColor = await progressCorrect.evaluate((element) => getComputedStyle(element).backgroundColor);
   await expect(correctGuess).toHaveCSS("color", progressColor);
-  await expect(page.getByText("400", { exact: true }).first()).toBeVisible();
+  await expect(page.locator(".result .score")).toHaveText("400");
   await page.getByRole("button", { name: "Show detail level 1" }).click();
   await expect(page.getByRole("img", { name: /detail level 1/ })).toBeVisible();
   await page.getByRole("button", { name: "THE BIG PICTURE" }).click();
@@ -225,7 +225,7 @@ test("five misses end the game and disable further guesses", async ({ page }) =>
   await expect(page.getByRole("heading", { name: "Meet today's face." })).toBeVisible();
   await expect(page.getByText("Albert Einstein", { exact: true })).toBeVisible();
   await expect(page.getByRole("combobox")).toHaveCount(0);
-  await expect(page.getByText("0", { exact: true }).first()).toBeVisible();
+  await expect(page.locator(".result .score")).toHaveText("0");
 });
 
 test("empty daily puzzle offers a clear retry without invented game state", async ({ page }) => {

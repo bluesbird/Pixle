@@ -6,7 +6,7 @@ test("live API completes a puzzle and restores it after reload", async ({ page }
   await page.getByRole("button", { name: "Got it", exact: true }).click();
   await expect(page.getByRole("combobox")).toBeEnabled();
   await expect(page.getByRole("img")).toBeVisible();
-  await expect(page.getByText("Loading mosaic...", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Loading image...", { exact: true })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("initial.png"), fullPage: true });
   await page.getByRole("combobox").fill("Tay");
   await page.getByRole("option", { name: "Taylor Swift" }).click();
@@ -16,7 +16,7 @@ test("live API completes a puzzle and restores it after reload", async ({ page }
   await page.getByRole("combobox").fill("Einstein");
   await page.getByRole("option", { name: "Albert Einstein" }).click();
   await expect(page.getByRole("heading", { name: "Meet today's face." })).toBeVisible();
-  await expect(page.getByText("400", { exact: true }).first()).toBeVisible();
+  await expect(page.locator(".result .score")).toHaveText("400");
   await page.reload();
   await expect(page.getByRole("heading", { name: "Meet today's face." })).toBeVisible();
   await expect(page.getByRole("region", { name: "Your statistics" }).getByText("400")).toBeVisible();
