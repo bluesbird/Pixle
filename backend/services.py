@@ -42,7 +42,7 @@ def resolve_secure_cookie(secure_cookie):
 
 
 @cache
-def load_targets(root: Path):
+def _load_targets(root: Path):
     """Reads the target map and verifies every target's puzzle files, once per process."""
     targets_path = root / "puzzles" / "private" / "targets.json"
     targets = json.loads(targets_path.read_text(encoding="utf-8"))["targets"]
@@ -59,7 +59,7 @@ def load_targets(root: Path):
 def load_context(root: Path, current_date, secure_cookie):
     metadata_path = root / "people" / "metadata.json"
     metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-    targets, levels = load_targets(root)
+    targets, levels = _load_targets(root)
     image_directory = (root / "people" / metadata["image_directory"]).resolve()
     portraits = {
         person["id"]: (image_directory / person["filename"]).resolve()

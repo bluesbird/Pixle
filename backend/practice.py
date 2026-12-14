@@ -11,9 +11,9 @@ from PIL import Image
 from sqlalchemy import select
 
 from backend.catalog import resolve_person
-from backend.daily import finish_status, level_outputs, visible_level
 from backend.database import Person, Puzzle
 from backend.errors import ApiError, ErrorCode
+from backend.rules import finish_status, level_outputs, visible_level
 from backend.schemas import GameOutput, GuessOutput, LevelOutput
 from backend.services import player, portrait_path, portrait_url
 
@@ -51,7 +51,7 @@ class PracticeService:
         self.games: dict[str, PracticeGame] = {}
         self.lock = Lock()
 
-    def require_practice(self, existing_player, practice_id):
+    def _require_practice(self, existing_player, practice_id):
         game = self.games.get(practice_id)
         if game and game.expired(monotonic()):
             del self.games[practice_id]
@@ -60,7 +60,7 @@ class PracticeService:
             raise ApiError(404, ErrorCode.PRACTICE_NOT_FOUND, "Practice game not found")
         return game
 
-    def store(self, game):
+    def _store(self, game):
         """Adds a round after dropping expired rounds and the player's least recently active ones."""
         with self.lock:
             now = monotonic()
@@ -72,7 +72,7 @@ class PracticeService:
                 del self.games[other.id]
             self.games[game.id] = game
 
-    def practice_output(self, session, state):
+    def _practice_output(self, session, state):
         return GameOutput(
             date=self.context.current_date(),
             puzzle_id=state.puzzle_id,
@@ -89,7 +89,7 @@ class PracticeService:
             answer=session.get(Person, state.target_id).name if state.status != "playing" else None,
         )
 
-    def create_random_practice(self, session, existing_player, source_puzzle, excluded_target):
+    def _create_random_practice(self, session, existing_player, source_puzzle, excluded_target):
         choices = list(session.scalars(select(Person.id)))
         if excluded_target is not None:
             choices = [person_id for person_id in choices if person_id != excluded_target]
@@ -121,27 +121,27 @@ class PracticeService:
             credits_url=f"/puzzles/{source_puzzle.asset_id}/credits.md" if source_puzzle else "/api/people",
             files=level_files,
         )
-        self.store(game)
+        self._store(game)
         return game
 
-    def create_mosaic_practice(self, existing_player, target_id, asset_id):
+    def _create_mosaic_practice(self, existing_player, target_id, asset_id):
         practice_id = uuid4().hex
         levels = level_outputs(asset_id, self.context.levels[asset_id])
         game = PracticeGame(
             id=practice_id, player_id=existing_player.token_hash, target_id=target_id,
             puzzle_id=asset_id, levels=levels, credits_url=f"/puzzles/{asset_id}/credits.md",
         )
-        self.store(game)
+        self._store(game)
         return game
 
     def start_practice_random(self, request: Request, session):
         existing_player = player(session, request)
         current = session.get(Puzzle, self.context.current_date())
         source_puzzle = current or session.scalar(select(Puzzle).order_by(Puzzle.date.desc()))
-        state = self.create_random_practice(
+        state = self._create_random_practice(
             session, existing_player, source_puzzle, current.target_id if current else None
         )
-        return self.practice_output(session, state)
+        return self._practice_output(session, state)
 
     def start_practice_mosaic(self, request: Request, session):
         existing_player = player(session, request)
@@ -150,25 +150,25 @@ class PracticeService:
                    if target_id in catalogue]
         if not choices:
             raise ApiError(404, ErrorCode.PRACTICE_UNAVAILABLE, "No mosaic puzzle is available for practice")
-        state = self.create_mosaic_practice(existing_player, *random.choice(choices))
-        return self.practice_output(session, state)
+        state = self._create_mosaic_practice(existing_player, *random.choice(choices))
+        return self._practice_output(session, state)
 
     def get_practice(self, practice_id: str, request: Request, session):
         existing_player = player(session, request)
         with self.lock:
-            state = self.require_practice(existing_player, practice_id)
-        return self.practice_output(session, state)
+            state = self._require_practice(existing_player, practice_id)
+        return self._practice_output(session, state)
 
     def submit_practice_guess(self, practice_id: str, body, request: Request, session):
         existing_player = player(session, request)
         person = resolve_person(session, body.guess)
         with self.lock:
-            state = self.require_practice(existing_player, practice_id)
+            state = self._require_practice(existing_player, practice_id)
             request_id = str(body.request_id)
             if request_id in state.requests:
                 if state.requests[request_id] != person.id:
                     raise ApiError(409, ErrorCode.REQUEST_ID_REUSED, "Request ID was already used for a different guess")
-                return self.practice_output(session, state)
+                return self._practice_output(session, state)
             if state.status != "playing":
                 raise ApiError(409, ErrorCode.GAME_FINISHED, "This practice game is already finished")
             if person.id in state.requests.values():
@@ -181,17 +181,17 @@ class PracticeService:
             state.requests[request_id] = person.id
             state.last_active = monotonic()
             state.status = finish_status(state.attempts, len(state.levels), correct)
-        return self.practice_output(session, state)
+        return self._practice_output(session, state)
 
     def skip_practice_guess(self, practice_id: str, body, request: Request, session):
         existing_player = player(session, request)
         with self.lock:
-            state = self.require_practice(existing_player, practice_id)
+            state = self._require_practice(existing_player, practice_id)
             request_id = str(body.request_id)
             if request_id in state.requests:
                 if state.requests[request_id] is not None:
                     raise ApiError(409, ErrorCode.REQUEST_ID_REUSED, "Request ID was already used for a guess")
-                return self.practice_output(session, state)
+                return self._practice_output(session, state)
             if state.status != "playing":
                 raise ApiError(409, ErrorCode.GAME_FINISHED, "This practice game is already finished")
             state.attempts += 1
@@ -201,12 +201,12 @@ class PracticeService:
             state.requests[request_id] = None
             state.last_active = monotonic()
             state.status = finish_status(state.attempts, len(state.levels), False)
-        return self.practice_output(session, state)
+        return self._practice_output(session, state)
 
     def practice_level(self, practice_id: str, level: int, request: Request, session):
         existing_player = player(session, request)
         with self.lock:
-            state = self.require_practice(existing_player, practice_id)
+            state = self._require_practice(existing_player, practice_id)
             if level < 1 or level > len(state.levels):
                 raise ApiError(404, ErrorCode.IMAGE_NOT_FOUND, "Practice level not found")
             filename = f"level-{level:02d}.jpg"
