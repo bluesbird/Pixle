@@ -12,6 +12,7 @@ type Props = {
   autoFocus: boolean;
   /** Resolve to true when the server accepted the turn. */
   onGuess: (name: string) => Promise<boolean>;
+  onRetry: () => Promise<boolean>;
   onSkip: () => Promise<boolean>;
   onEdit: () => void;
 };
@@ -25,7 +26,7 @@ function canAutoFocus() {
 }
 
 /** Name input with an accessible suggestion list, plus the skip and guess buttons. */
-export function GuessForm({ game, people, pending, disabled, busy, autoFocus, onGuess, onSkip, onEdit }: Props) {
+export function GuessForm({ game, people, pending, disabled, busy, autoFocus, onGuess, onRetry, onSkip, onEdit }: Props) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -103,7 +104,7 @@ export function GuessForm({ game, people, pending, disabled, busy, autoFocus, on
   }
 
   return <form
-    onSubmit={(event) => { event.preventDefault(); void play(() => onGuess(value)); }}
+    onSubmit={(event) => { event.preventDefault(); void play(pending ? onRetry : () => onGuess(query)); }}
     onBlur={(event) => {
       const form = event.currentTarget;
       window.setTimeout(() => {

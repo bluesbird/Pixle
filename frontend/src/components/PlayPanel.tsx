@@ -40,8 +40,8 @@ export function PlayPanel({ play, preview, onPreview, storageError, minHeight, a
         <GuessForm key={`${game.puzzle_id}:${game.practice_id ?? ""}`}
           game={game} people={play.people} pending={pending}
           disabled={loading || busy} busy={busy} autoFocus={autoFocusGuess}
-          onGuess={play.submitGuess} onSkip={play.skip} onEdit={play.clearError} />}
-      {pending && finished && <button disabled={busy} onClick={() => void play.submitGuess("")}>Confirm pending submission</button>}
+          onGuess={play.submitGuess} onRetry={play.retryPending} onSkip={play.skip} onEdit={play.clearError} />}
+      {pending && finished && <button disabled={busy} onClick={() => void play.retryPending()}>Confirm pending submission</button>}
       <GuessHistory guesses={game.guesses} />
     </>}
     {!game && !loading && !error && <p>No puzzle is available yet.</p>}

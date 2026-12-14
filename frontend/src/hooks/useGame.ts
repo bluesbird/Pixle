@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ApiError, errorMessage, gameApi, type Game, type Person, type PracticeKind, type Stats } from "../api";
+import { ApiError, errorMessage, gameApi, type Game, type Pending, type Person, type PracticeKind, type Stats } from "../api";
 import { createAttempt, hasGuessed, isFinished, normalize } from "../game";
 import { usePendingSubmission } from "./usePendingSubmission";
 
@@ -78,20 +78,8 @@ export function useGame({ autoLoad }: { autoLoad: boolean }) {
     }
   }
 
-  /** Submits a guess, or retries the pending one with its original request ID. */
-  async function submitGuess(input: string) {
-    if (!game || loading || inFlight.current) return false;
-    const guess = input.trim();
-    if (!pending && !normalize(guess)) {
-      setError("Enter a person's name first.");
-      return false;
-    }
-    if (!pending && hasGuessed(game.guesses, guess)) {
-      setError("You have already guessed this person. Try another name.");
-      return false;
-    }
-    // pending = retry || new attempt (new uuid)
-    const attempt = pending ?? createAttempt(game, guess);
+  /** Saves the guess until the server answers it for good, then sends it. */
+  function send(attempt: Pending) {
     remember(attempt);
     return update(async () => {
       const next = await gameApi.guess(attempt);
@@ -100,6 +88,27 @@ export function useGame({ autoLoad }: { autoLoad: boolean }) {
     }, (failure) => {
       if (failure instanceof ApiError && FINAL_FAILURES.includes(failure.status)) remember(null);
     });
+  }
+
+  /** Submits a new guess with a fresh request ID. */
+  async function submitGuess(input: string) {
+    if (!game || loading || inFlight.current) return false;
+    const guess = input.trim();
+    if (!normalize(guess)) {
+      setError("Enter a person's name first.");
+      return false;
+    }
+    if (hasGuessed(game.guesses, guess)) {
+      setError("You have already guessed this person. Try another name.");
+      return false;
+    }
+    return send(createAttempt(game, guess));
+  }
+
+  /** Resends the pending guess with its original request ID. */
+  async function retryPending() {
+    if (!pending || loading || inFlight.current) return false;
+    return send(pending);
   }
 
   async function skip() {
@@ -128,7 +137,7 @@ export function useGame({ autoLoad }: { autoLoad: boolean }) {
   return {
     game, people, stats, statsError, loading, busy, error, notice, pending, storageError,
     clearError: () => setError(""),
-    submitGuess, skip, startPractice, refresh, reloadStats,
+    submitGuess, retryPending, skip, startPractice, refresh, reloadStats,
   };
 }
 

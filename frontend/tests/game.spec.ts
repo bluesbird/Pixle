@@ -219,6 +219,20 @@ test("committed but interrupted submissions retain UUID across reload", async ({
   expect(api.guesses).toHaveLength(1);
 });
 
+test("a pending submission that finished the round can be confirmed after reload", async ({ page }) => {
+  const api = await mockApi(page, { commitAndDrop: true });
+  await openGame(page);
+  await guess(page, "Albert Einstein");
+  await expect(page.getByRole("alert").filter({ hasText: "Connection interrupted" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Meet today's face." })).toBeVisible();
+  await page.getByRole("button", { name: "Confirm pending submission" }).click();
+  await expect(page.getByRole("button", { name: "Confirm pending submission" })).toHaveCount(0);
+  expect(api.submissions).toHaveLength(2);
+  expect(api.submissions[0]).toEqual(api.submissions[1]);
+  expect(api.guesses).toHaveLength(1);
+});
+
 test("five misses end the game and disable further guesses", async ({ page }) => {
   await mockApi(page);
   await openGame(page);
