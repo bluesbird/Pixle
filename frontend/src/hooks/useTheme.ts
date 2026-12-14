@@ -3,14 +3,12 @@ import { useEffect, useState } from "react";
 type Theme = "light" | "dark";
 
 const THEME_KEY = "pixle.theme.v2";
-const LEGACY_THEME_KEY = "pixle.theme.v1";
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 function savedTheme(): Theme | null {
   try {
     const saved = window.localStorage.getItem(THEME_KEY);
-    if (saved === "light" || saved === "dark") return saved;
-    return window.localStorage.getItem(LEGACY_THEME_KEY) === "dark" ? "dark" : null;
+    return saved === "light" || saved === "dark" ? saved : null;
   } catch {
     return null;
   }

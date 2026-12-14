@@ -6,6 +6,7 @@ test.describe("errorText", () => {
     expect(errorText(404, "practice_not_found")).toContain("practice round has expired");
     expect(errorText(404, "puzzle_not_found")).toContain("No puzzle is available");
     expect(errorText(409, "already_guessed")).toContain("already guessed this person");
+    expect(errorText(404, "image_not_found")).toContain("picture for this round is missing");
   });
 
   test("falls back to the status for missing or unknown codes", () => {

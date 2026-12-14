@@ -68,6 +68,8 @@ export const pendingSchema = z.discriminatedUnion("mode", [
 export type Pending = z.infer<typeof pendingSchema>;
 export type PracticeKind = "random" | "mosaic";
 
+const UNAVAILABLE = "The game service is temporarily unavailable. Please try again.";
+
 /** Messages for the codes in API error responses; see backend/errors.py. */
 const MESSAGES_BY_CODE: Partial<Record<string, string>> = {
   session_required: "Your session is unavailable. Enable cookies or clear an expired Pixle session.",
@@ -80,6 +82,8 @@ const MESSAGES_BY_CODE: Partial<Record<string, string>> = {
   game_finished: "This round is already finished. Refresh your progress to see the result.",
   already_guessed: "You have already guessed this person. Try another name.",
   request_id_reused: "This guess conflicts with your saved game. Refresh your progress before continuing.",
+  image_not_found: "A picture for this round is missing. Please try again later.",
+  database_unavailable: UNAVAILABLE,
 };
 
 /** Fallbacks for responses without a known code, such as from a proxy. */
@@ -90,7 +94,6 @@ const MESSAGES_BY_STATUS: Partial<Record<number, string>> = {
   422: MESSAGES_BY_CODE.invalid_request,
 };
 
-const UNAVAILABLE = "The game service is temporarily unavailable. Please try again.";
 const CONNECTION_LOST = "Connection interrupted. Your progress is safe. Please try again.";
 
 export function errorText(status: number, code?: string) {
