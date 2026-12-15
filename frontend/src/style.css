@@ -38,10 +38,9 @@ a { color: inherit; text-underline-offset: 4px; }
 .top-action { min-height: 36px; }
 .top-action:hover:not(:disabled) { background: #eef3e8; border-color: #b7c1ab; }
 .top-action[aria-pressed="true"] {
-  background: #e5ecdf;
-  border-color: #728b70;
+  background: #e3e8dc;
+  border-color: #334e3c;
   color: #233d2c;
-  box-shadow: 0 0 0 1px #728b704d inset;
 }
 .top-help-button {
   min-height: 36px;
@@ -50,7 +49,7 @@ a { color: inherit; text-underline-offset: 4px; }
   width: 36px;
   padding: 0;
   border: 1px solid #c6ccb9;
-  border-radius: 999px;
+  border-radius: 8px;
   background: #f9f7f0;
   color: #1f3328;
   font-size: 17px;
@@ -87,8 +86,8 @@ a { color: inherit; text-underline-offset: 4px; }
 .hero-title { margin: 0; font-size: clamp(30px, 3.8vw, 44px); line-height: 1.1; letter-spacing: -1.2px; color: #26372d; }
 .game-layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 44px; align-items: start; }
 .mosaic-card { border: 1px solid #d6d7ca; border-radius: 12px; overflow: hidden; background: #fffdf7; box-shadow: 0 8px 26px #30352807; }
-.mosaic-card.won { box-shadow: 0 0 0 2px #b9ddc5, 0 16px 40px #5a977040; }
-.mosaic-card.lost { box-shadow: 0 0 0 2px #e8c0b6, 0 16px 40px #b055443d; }
+.mosaic-card.won { border-color: var(--correct-color); }
+.mosaic-card.lost { border-color: #9a4d34; }
 .card-heading, .mosaic-caption { padding: 15px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; }
 .card-heading { font-weight: 600; }
 .live-tag { font-size: 9px; color: #65715e; letter-spacing: 1.6px; }
@@ -281,9 +280,8 @@ footer { border-top: 1px solid #d9d9cc; margin-top: 20px; padding: 14px 0 18px; 
 }
 :root[data-theme="dark"] .top-action[aria-pressed="true"] {
   color: #f0f2f6;
-  background: #39434f;
-  border-color: #8292a7;
-  box-shadow: 0 0 0 1px #8292a74d inset;
+  background: #3a3a36;
+  border-color: #47705a;
 }
 :root[data-theme="dark"] .github-link { color: #e7e9ed; }
 :root[data-theme="dark"] .eyebrow,
@@ -297,8 +295,8 @@ footer { border-top: 1px solid #d9d9cc; margin-top: 20px; padding: 14px 0 18px; 
   border-color: #3b4049;
   box-shadow: 0 8px 26px #00000020;
 }
-:root[data-theme="dark"] .mosaic-card.won { box-shadow: 0 0 0 2px #52775b, 0 16px 40px #00000030; }
-:root[data-theme="dark"] .mosaic-card.lost { box-shadow: 0 0 0 2px #805548, 0 16px 40px #00000030; }
+:root[data-theme="dark"] .mosaic-card.won { border-color: var(--correct-color); }
+:root[data-theme="dark"] .mosaic-card.lost { border-color: #e08e78; }
 :root[data-theme="dark"] .mosaic-frame { background: #30343b; }
 :root[data-theme="dark"] .placeholder,
 :root[data-theme="dark"] .image-overlay { background-color: #292d34ed; }
