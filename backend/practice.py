@@ -11,7 +11,7 @@ from PIL import Image
 from sqlalchemy import select
 
 from backend.catalogue import resolve_person
-from backend.database import Person, Puzzle
+from backend.database import DailyPuzzle, Person
 from backend.errors import ApiError, ErrorCode
 from backend.rules import finish_status, level_outputs, visible_level
 from backend.schemas import GameOutput, GuessOutput, LevelOutput
@@ -118,7 +118,7 @@ class PracticeService:
         game = PracticeGame(
             id=practice_id, player_id=existing_player.token_hash, target_id=target_id,
             puzzle_id=puzzle_id, levels=levels,
-            credits_url=f"/puzzles/{source_puzzle.asset_id}/credits.md" if source_puzzle else "/api/people",
+            credits_url=f"/puzzles/{source_puzzle.puzzle_id}/credits.md" if source_puzzle else "/api/people",
             files=level_files,
         )
         self._store(game)
@@ -136,8 +136,8 @@ class PracticeService:
 
     def start_practice_pixelated(self, request: Request, session):
         existing_player = player(session, request)
-        current = session.get(Puzzle, self.context.current_date())
-        source_puzzle = current or session.scalar(select(Puzzle).order_by(Puzzle.date.desc()))
+        current = session.get(DailyPuzzle, self.context.current_date())
+        source_puzzle = current or session.scalar(select(DailyPuzzle).order_by(DailyPuzzle.date.desc()))
         state = self._create_pixelated_practice(
             session, existing_player, source_puzzle, current.target_id if current else None
         )

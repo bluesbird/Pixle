@@ -20,8 +20,8 @@ from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateTable
 
 from backend.app import create_app
-from backend.catalogue import ROOT, configure_puzzle, normalize_name
-from backend.database import Base, Game, Guess, Person, Player, Puzzle, Result, make_engine
+from backend.catalogue import ROOT, configure_puzzle, normalize_name, person_aliases, verified_levels
+from backend.database import Base, DailyPuzzle, Game, Guess, Person, Player, Score, make_engine
 from backend.manage import alembic_config, migrate
 from backend.services import COOKIE, load_context
 
@@ -183,7 +183,7 @@ class ApiTests(unittest.TestCase):
 
     def test_mosaic_practice_works_without_configured_daily_entries(self):
         with Session(self.engine) as session, session.begin():
-            session.execute(delete(Puzzle))
+            session.execute(delete(DailyPuzzle))
         practice = self.client.post("/api/practice/mosaic").json()
         self.assertEqual(practice["mode"], "practice")
         self.assertEqual(practice["status"], "playing")
@@ -192,7 +192,7 @@ class ApiTests(unittest.TestCase):
 
     def test_mosaic_practice_needs_a_catalogue(self):
         with Session(self.engine) as session, session.begin():
-            session.execute(delete(Puzzle))
+            session.execute(delete(DailyPuzzle))
             session.execute(delete(Person))
         self.assertError(self.client.post("/api/practice/mosaic"), 404, "practice_unavailable")
 
@@ -287,7 +287,7 @@ class ApiTests(unittest.TestCase):
     def test_practice_skip_works_with_only_the_target_in_the_catalogue(self):
         target = "albert-einstein"
         with Session(self.engine) as session, session.begin():
-            session.execute(delete(Puzzle))
+            session.execute(delete(DailyPuzzle))
             session.execute(delete(Person).where(Person.id != target))
         practice = self.client.post("/api/practice/mosaic").json()
         response = self.practice_skip(practice["practice_id"])
@@ -320,7 +320,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.guess("Albert Einstein", request_id).json(), original.json())
         self.assertEqual(self.guess("Adele", request_id).status_code, 409)
         with Session(self.engine) as session:
-            self.assertEqual(session.scalar(select(func.count(Result.game_id))), 1)
+            self.assertEqual(session.scalar(select(func.count(Score.game_id))), 1)
             self.assertEqual(session.scalar(select(func.count(Guess.id))), 1)
 
     def test_duplicate_person_does_not_use_a_guess(self):
@@ -390,7 +390,7 @@ class ApiTests(unittest.TestCase):
 
     def test_auto_daily_assignment_populates_people_on_fresh_db(self):
         with Session(self.engine) as session, session.begin():
-            session.execute(delete(Puzzle))
+            session.execute(delete(DailyPuzzle))
             session.execute(delete(Person))
         self.today = DAY + timedelta(days=3)
         response = self.client.get("/api/puzzles/daily")
@@ -399,11 +399,11 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(body["date"], self.today.isoformat())
         with Session(self.engine) as session:
             self.assertGreater(session.scalar(select(func.count(Person.id))), 0)
-            self.assertIsNotNone(session.get(Puzzle, self.today))
+            self.assertIsNotNone(session.get(DailyPuzzle, self.today))
 
     def test_people_endpoint_backfills_catalogue_before_daily_load(self):
         with Session(self.engine) as session, session.begin():
-            session.execute(delete(Puzzle))
+            session.execute(delete(DailyPuzzle))
             session.execute(delete(Person))
         people = self.client.get("/api/people")
         self.assertEqual(people.status_code, 200, people.text)
@@ -414,7 +414,7 @@ class ApiTests(unittest.TestCase):
     def test_nicknames_resolve_after_import_and_after_runtime_seeding(self):
         self.assertEqual(self.guess("The Rock").json()["guesses"][-1]["name"], "Dwayne Johnson")
         with Session(self.engine) as session, session.begin():
-            for table in (Guess, Result, Game, Puzzle, Person):
+            for table in (Guess, Score, Game, DailyPuzzle, Person):
                 session.execute(delete(table))
         self.assertEqual(len(self.client.get("/api/people").json()), PEOPLE_COUNT)
         self.assertEqual(self.guess("the king").json()["guesses"][-1]["name"], "Elvis Presley")
@@ -447,7 +447,7 @@ class ApiTests(unittest.TestCase):
     def test_catalogue_import_idempotency_and_conflict(self):
         configure_puzzle(self.engine, DAY, PUZZLE_ID)
         with Session(self.engine) as session, session.begin():
-            session.get(Puzzle, DAY).asset_id = "0" * 24
+            session.get(DailyPuzzle, DAY).puzzle_id = "0" * 24
         with self.assertRaisesRegex(ValueError, "already assigned"):
             configure_puzzle(self.engine, DAY, PUZZLE_ID)
         with self.assertRaisesRegex(ValueError, "24 lowercase"):
@@ -498,14 +498,14 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(responses[0].json(), responses[1].json())
         with Session(self.engine) as session:
             self.assertEqual(session.scalar(select(func.count(Guess.id))), 1)
-            self.assertEqual(session.scalar(select(func.count(Result.game_id))), 1)
+            self.assertEqual(session.scalar(select(func.count(Score.game_id))), 1)
 
     def test_concurrent_auto_daily_assignment_is_idempotent_on_postgresql(self):
         if self.engine.dialect.name != "postgresql":
             self.skipTest("Requires PIXLE_TEST_DATABASE_URL for PostgreSQL race verification")
         target_day = DAY + timedelta(days=10)
         with Session(self.engine) as session, session.begin():
-            session.execute(delete(Puzzle).where(Puzzle.date == target_day))
+            session.execute(delete(DailyPuzzle).where(DailyPuzzle.date == target_day))
         self.today = target_day
 
         def fetch_daily():
@@ -522,7 +522,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(first["puzzle_id"], second["puzzle_id"])
         with Session(self.engine) as session:
             self.assertEqual(
-                session.scalar(select(func.count(Puzzle.date)).where(Puzzle.date == target_day)),
+                session.scalar(select(func.count(DailyPuzzle.date)).where(DailyPuzzle.date == target_day)),
                 1,
             )
 
@@ -577,33 +577,55 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(differences, [])
 
 
-class SkipMigrationTests(unittest.TestCase):
-    def test_legacy_skips_become_skips_without_a_person(self):
+class LegacySchemaTests(unittest.TestCase):
+    token = "t" * 43
+
+    def legacy_database(self, revision, game):
+        """A database at an old revision holding one daily game, written as SQL because the models
+        describe the newest schema. `game` is (status, guesses as (person ID, request ID), score)."""
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         engine = make_engine("sqlite:///" + str(Path(temporary.name) / "legacy.db"))
         self.addCleanup(engine.dispose)
         config = alembic_config(engine)
+        records = json.loads((ROOT / "people" / "metadata.json").read_text(encoding="utf-8"))["people"]
+        _, levels = verified_levels(ROOT / "puzzles", PUZZLE_ID)
+        status, guesses, score = game
         with engine.begin() as connection:
             config.attributes["connection"] = connection
-            command.upgrade(config, "20261031_0001")
-        configure_puzzle(engine, DAY, PUZZLE_ID)
-        token = "t" * 43
-        legacy_skip_id = "s" + str(uuid4())[1:]
-        with Session(engine) as session, session.begin():
-            player = Player(token_hash=hashlib.sha256(token.encode()).hexdigest())
-            session.add(player)
-            session.flush()
-            game = Game(player_id=player.token_hash, puzzle_date=DAY, attempts=2, status="playing")
-            session.add(game)
-            session.flush()
-            session.add(Guess(game_id=game.id, request_id=str(uuid4()), person_id="adele", attempt=1))
-            session.add(Guess(game_id=game.id, request_id=legacy_skip_id, person_id="beyonce", attempt=2))
-
+            command.upgrade(config, revision)
+            connection.execute(text("INSERT INTO people (id, name, aliases) VALUES (:id, :name, :aliases)"), [
+                {"id": record["id"], "name": record["name"], "aliases": json.dumps(person_aliases(record))}
+                for record in records
+            ])
+            connection.execute(text(
+                "INSERT INTO puzzles (date, asset_id, target_id, levels) VALUES (:date, :asset_id, :target, :levels)"
+            ), {"date": DAY.isoformat(), "asset_id": PUZZLE_ID, "target": "albert-einstein", "levels": json.dumps(levels)})
+            player_id = hashlib.sha256(self.token.encode()).hexdigest()
+            connection.execute(text("INSERT INTO players (token_hash, created_at) VALUES (:id, CURRENT_TIMESTAMP)"),
+                               {"id": player_id})
+            game_id = connection.execute(text(
+                "INSERT INTO games (player_id, puzzle_date, attempts, status) VALUES (:player, :date, :attempts, :status)"
+            ), {"player": player_id, "date": DAY.isoformat(), "attempts": len(guesses), "status": status}).lastrowid
+            connection.execute(text(
+                "INSERT INTO guesses (game_id, request_id, person_id, attempt) VALUES (:game, :request, :person, :attempt)"
+            ), [{"game": game_id, "request": request_id, "person": person_id, "attempt": number}
+                for number, (person_id, request_id) in enumerate(guesses, start=1)])
+            if score is not None:
+                connection.execute(text(
+                    "INSERT INTO results (game_id, score, completed_at) VALUES (:game, :score, CURRENT_TIMESTAMP)"
+                ), {"game": game_id, "score": score})
         migrate(engine)
+        return engine
+
+    def test_legacy_skips_become_skips_without_a_person(self):
+        legacy_skip_id = "s" + str(uuid4())[1:]
+        engine = self.legacy_database("20261031_0001", (
+            "playing", [("adele", str(uuid4())), ("beyonce", legacy_skip_id)], None
+        ))
 
         with TestClient(create_app(engine, today=lambda: DAY, secure_cookie=False)) as client:
-            client.cookies.set(COOKIE, token, path="/api")
+            client.cookies.set(COOKIE, self.token, path="/api")
             body = client.get("/api/puzzles/daily").json()
             self.assertEqual([(guess["skipped"], guess.get("name")) for guess in body["guesses"]],
                              [(False, "Adele"), (True, None)])
@@ -611,6 +633,16 @@ class SkipMigrationTests(unittest.TestCase):
                                    json={"guess": "Beyonce", "request_id": str(uuid4())})
             self.assertEqual(response.status_code, 200, response.text)
             self.assertEqual(response.json()["guesses_used"], 3)
+
+    def test_renamed_schema_keeps_finished_games_and_scores(self):
+        engine = self.legacy_database("20261213_0002", ("won", [("albert-einstein", str(uuid4()))], 500))
+
+        with TestClient(create_app(engine, today=lambda: DAY, secure_cookie=False)) as client:
+            client.cookies.set(COOKIE, self.token, path="/api")
+            body = client.get("/api/puzzles/daily").json()
+            self.assertEqual((body["status"], body["guesses_used"], body["score"]), ("won", 1, 500))
+            self.assertEqual(body["guesses"], [{"number": 1, "skipped": False, "name": "Albert Einstein", "correct": True}])
+            self.assertEqual(client.get("/api/daily-record").json(), {"played": 1, "won": 1, "total_score": 500})
 
 
 class NormalizationTests(unittest.TestCase):

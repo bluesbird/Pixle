@@ -129,7 +129,7 @@ at progressively finer block sizes. Mosaic practice reuses pre-generated
 
 PostgreSQL row locks on the player serialize concurrent guesses, including the
 first guess, and uniqueness constraints enforce one game per player/date, one
-request ID per game, one guess per person/game, and one result per game.
+request ID per game, one guess per person/game, and one score per game.
 Anonymous users can still reset cookies to start another identity; this MVP
 does not claim to prevent that. Rate limiting and deployment hardening belong
 with deployment work, not client-side score validation.
@@ -144,7 +144,7 @@ python -m unittest discover -s backend\tests -v
 Without a database setting, tests explicitly use temporary SQLite databases.
 They exercise the HTTP gameplay path, catalogue import, PostgreSQL DDL compilation,
 guess matching, scoring, dates, player isolation, persistence, invalid input,
-replays, and duplicate results. SQLite does not implement PostgreSQL row locks.
+replays, and duplicate scores. SQLite does not implement PostgreSQL row locks.
 To run the same suite including concurrency against a dedicated PostgreSQL database:
 
 ```powershell

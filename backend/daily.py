@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from backend.catalogue import resolve_person
-from backend.database import Game, Guess, Person, Player, Puzzle, Result
+from backend.database import DailyPuzzle, Game, Guess, Person, Player, Score
 from backend.errors import ApiError, ErrorCode
 from backend.rules import finish_status, level_outputs, visible_level
 from backend.schemas import GameOutput, GuessOutput, PersonOutput, DailyRecordOutput
@@ -34,7 +34,7 @@ class DailyService:
     def _puzzle_for(self, session, puzzle_date):
         if puzzle_date > self.context.current_date():
             raise ApiError(404, ErrorCode.PUZZLE_NOT_FOUND, "Puzzle not available")
-        puzzle = session.get(Puzzle, puzzle_date) or self._create_scheduled_puzzle(session, puzzle_date)
+        puzzle = session.get(DailyPuzzle, puzzle_date) or self._create_scheduled_puzzle(session, puzzle_date)
         if puzzle is None:
             raise ApiError(404, ErrorCode.PUZZLE_NOT_FOUND, "No puzzle configured for this date")
         return puzzle
@@ -42,7 +42,7 @@ class DailyService:
     def _create_scheduled_puzzle(self, session, puzzle_date):
         """Inserts the scheduled puzzle for a date, or returns None before the first cycle starts."""
         ensure_catalogue_seeded(session, self.context)
-        start = (self.context.cycle_start_date or session.scalar(select(func.min(Puzzle.date)))
+        start = (self.context.cycle_start_date or session.scalar(select(func.min(DailyPuzzle.date)))
                  or puzzle_date)
         if puzzle_date < start:
             return None
@@ -51,41 +51,41 @@ class DailyService:
         levels = self.context.levels[puzzle_id]
         try:
             with session.begin_nested():
-                session.add(Puzzle(date=puzzle_date, asset_id=puzzle_id, target_id=target_id, levels=levels))
+                session.add(DailyPuzzle(date=puzzle_date, puzzle_id=puzzle_id, target_id=target_id, levels=levels))
                 session.flush()
         except IntegrityError:
             # Another request inserted the same date first.
-            if session.get(Puzzle, puzzle_date) is None:
+            if session.get(DailyPuzzle, puzzle_date) is None:
                 raise
-        return session.get(Puzzle, puzzle_date)
+        return session.get(DailyPuzzle, puzzle_date)
 
     def _game_output(self, session, puzzle, game):
-        guesses_used = game.attempts if game else 0
+        guesses_used = game.guesses_used if game else 0
         status = game.status if game else "playing"
-        levels = level_outputs(puzzle.asset_id, puzzle.levels)
+        levels = level_outputs(puzzle.puzzle_id, puzzle.levels)
         maximum = len(levels)
         level = visible_level(levels, guesses_used, status)
         guesses = []
         if game:
             rows = session.execute(
                 select(Guess, Person).outerjoin(Person, Guess.person_id == Person.id)
-                .where(Guess.game_id == game.id).order_by(Guess.attempt)
+                .where(Guess.game_id == game.id).order_by(Guess.number)
             )
             guesses = [
-                GuessOutput(number=guess.attempt, skipped=person is None,
+                GuessOutput(number=guess.number, skipped=person is None,
                             name=None if person is None else person.name,
                             correct=guess.person_id == puzzle.target_id)
                 for guess, person in rows
             ]
-        result = session.get(Result, game.id) if game else None
+        saved = session.get(Score, game.id) if game else None
         return GameOutput(
-            date=puzzle.date, puzzle_id=puzzle.asset_id, status=status,
+            date=puzzle.date, puzzle_id=puzzle.puzzle_id, status=status,
             mode="daily",
             guesses_used=guesses_used, max_guesses=maximum,
             level=level, levels=levels,
-            guesses=guesses, credits_url=f"/puzzles/{puzzle.asset_id}/credits.md",
+            guesses=guesses, credits_url=f"/puzzles/{puzzle.puzzle_id}/credits.md",
             portrait_url=portrait_url(self.context, puzzle.target_id) if status != "playing" else None,
-            score=result.score if result else None,
+            score=saved.score if saved else None,
             target_name=session.get(Person, puzzle.target_id).name if status != "playing" else None,
         )
 
@@ -130,7 +130,7 @@ class DailyService:
         ))
         if game is None:
             game = Game(player_id=existing_player.token_hash, puzzle_date=puzzle_date,
-                        attempts=0, status="playing")
+                        guesses_used=0, status="playing")
             session.add(game)
             session.flush()
         previous = session.scalar(select(Guess).where(
@@ -145,14 +145,14 @@ class DailyService:
         if session.scalar(select(Guess.id).where(
                 Guess.game_id == game.id, Guess.person_id == person.id)) is not None:
             raise ApiError(409, ErrorCode.ALREADY_GUESSED, "This person has already been guessed")
-        game.attempts += 1
+        game.guesses_used += 1
         session.add(Guess(game_id=game.id, request_id=str(body.request_id),
-                          person_id=person.id, attempt=game.attempts))
+                          person_id=person.id, number=game.guesses_used))
         maximum = len(puzzle.levels)
-        game.status = finish_status(game.attempts, maximum, person.id == puzzle.target_id)
+        game.status = finish_status(game.guesses_used, maximum, person.id == puzzle.target_id)
         if game.status != "playing":
-            score = (maximum - game.attempts + 1) * 100 if game.status == "won" else 0
-            session.add(Result(game_id=game.id, score=score))
+            score = (maximum - game.guesses_used + 1) * 100 if game.status == "won" else 0
+            session.add(Score(game_id=game.id, score=score))
         session.flush()
         output = self._game_output(session, puzzle, game)
         session.commit()
@@ -168,7 +168,7 @@ class DailyService:
         ))
         if game is None:
             game = Game(player_id=existing_player.token_hash, puzzle_date=puzzle_date,
-                        attempts=0, status="playing")
+                        guesses_used=0, status="playing")
             session.add(game)
             session.flush()
         previous = session.scalar(select(Guess).where(
@@ -180,12 +180,12 @@ class DailyService:
             return self._game_output(session, puzzle, game)
         if game.status != "playing":
             raise ApiError(409, ErrorCode.GAME_FINISHED, "This puzzle is already finished")
-        game.attempts += 1
+        game.guesses_used += 1
         session.add(Guess(game_id=game.id, request_id=str(body.request_id),
-                          person_id=None, attempt=game.attempts))
-        game.status = finish_status(game.attempts, len(puzzle.levels), False)
+                          person_id=None, number=game.guesses_used))
+        game.status = finish_status(game.guesses_used, len(puzzle.levels), False)
         if game.status == "lost":
-            session.add(Result(game_id=game.id, score=0))
+            session.add(Score(game_id=game.id, score=0))
         session.flush()
         output = self._game_output(session, puzzle, game)
         session.commit()
@@ -194,8 +194,8 @@ class DailyService:
     def daily_record(self, request: Request, session):
         existing_player = player(session, request)
         played, total_score = session.execute(
-            select(func.count(Result.game_id), func.coalesce(func.sum(Result.score), 0))
-            .join(Game, Game.id == Result.game_id).where(Game.player_id == existing_player.token_hash)
+            select(func.count(Score.game_id), func.coalesce(func.sum(Score.score), 0))
+            .join(Game, Game.id == Score.game_id).where(Game.player_id == existing_player.token_hash)
         ).one()
         won = session.scalar(select(func.count(Game.id)).where(
             Game.player_id == existing_player.token_hash, Game.status == "won"

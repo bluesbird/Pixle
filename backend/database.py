@@ -24,11 +24,11 @@ class Person(Base):
     aliases: Mapped[list[str]] = mapped_column(JSON)
 
 
-class Puzzle(Base):
-    __tablename__ = "puzzles"
+class DailyPuzzle(Base):
+    __tablename__ = "daily_puzzles"
 
     date: Mapped[date] = mapped_column(Date, primary_key=True)
-    asset_id: Mapped[str] = mapped_column(String(24))
+    puzzle_id: Mapped[str] = mapped_column(String(24))
     target_id: Mapped[str] = mapped_column(ForeignKey("people.id"))
     levels: Mapped[list[dict]] = mapped_column(JSON)
 
@@ -44,14 +44,14 @@ class Game(Base):
     __tablename__ = "games"
     __table_args__ = (
         UniqueConstraint("player_id", "puzzle_date"),
-        CheckConstraint("attempts >= 0"),
+        CheckConstraint("guesses_used >= 0"),
         CheckConstraint("status IN ('playing', 'won', 'lost')"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     player_id: Mapped[str] = mapped_column(ForeignKey("players.token_hash"), index=True)
-    puzzle_date: Mapped[date] = mapped_column(ForeignKey("puzzles.date"))
-    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    puzzle_date: Mapped[date] = mapped_column(ForeignKey("daily_puzzles.date"))
+    guesses_used: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(10), default="playing")
 
 
@@ -60,24 +60,24 @@ class Guess(Base):
     __table_args__ = (
         UniqueConstraint("game_id", "request_id"),
         UniqueConstraint("game_id", "person_id"),
-        UniqueConstraint("game_id", "attempt"),
-        CheckConstraint("attempt > 0"),
+        UniqueConstraint("game_id", "number"),
+        CheckConstraint("number > 0"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     game_id: Mapped[int] = mapped_column(ForeignKey("games.id"), index=True)
     request_id: Mapped[str] = mapped_column(String(36))
     person_id: Mapped[str | None] = mapped_column(ForeignKey("people.id"))
-    attempt: Mapped[int] = mapped_column(Integer)
+    number: Mapped[int] = mapped_column(Integer)
 
 
-class Result(Base):
-    __tablename__ = "results"
+class Score(Base):
+    __tablename__ = "scores"
     __table_args__ = (CheckConstraint("score >= 0"),)
 
     game_id: Mapped[int] = mapped_column(ForeignKey("games.id"), primary_key=True)
     score: Mapped[int] = mapped_column(Integer)
-    completed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now)
+    finished_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now)
 
 
 def make_engine(url=None):

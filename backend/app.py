@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.daily import DailyService
-from backend.database import Puzzle, make_engine
+from backend.database import DailyPuzzle, make_engine
 from backend.errors import ApiError, ErrorCode
 from backend.practice import PracticeService
 from backend.routes import register_routes
@@ -45,7 +45,7 @@ def create_app(engine=None, today=None, secure_cookie=None):
         metrics_server = start_http_server(int(metrics_port))[0] if metrics_port else None
         try:
             with database.connect() as connection:
-                connection.execute(select(Puzzle.date).limit(1))
+                connection.execute(select(DailyPuzzle.date).limit(1))
             yield
         finally:
             if metrics_server is not None:

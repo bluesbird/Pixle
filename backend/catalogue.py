@@ -7,7 +7,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.database import Person, Puzzle
+from backend.database import DailyPuzzle, Person
 from backend.errors import ApiError, ErrorCode
 
 
@@ -98,9 +98,9 @@ def configure_puzzle(engine, puzzle_date, puzzle_id, puzzle_root=ROOT / "puzzles
         raise ValueError("Puzzle target is not in the reviewed catalogue")
 
     with Session(engine) as session, session.begin():
-        existing = session.get(Puzzle, puzzle_date)
+        existing = session.get(DailyPuzzle, puzzle_date)
         if existing:
-            if (existing.asset_id != puzzle_id or existing.target_id != target_id
+            if (existing.puzzle_id != puzzle_id or existing.target_id != target_id
                     or existing.levels != levels):
                 raise ValueError("A different puzzle is already assigned to this date")
             return
@@ -112,4 +112,4 @@ def configure_puzzle(engine, puzzle_date, puzzle_id, puzzle_root=ROOT / "puzzles
             elif person.name != record["name"] or person.aliases != aliases:
                 raise ValueError(f"Catalogue changed for {record['id']}; migrate explicitly")
         session.flush()
-        session.add(Puzzle(date=puzzle_date, asset_id=puzzle_id, target_id=target_id, levels=levels))
+        session.add(DailyPuzzle(date=puzzle_date, puzzle_id=puzzle_id, target_id=target_id, levels=levels))

@@ -75,8 +75,8 @@ jobs:
         run: |
           set -euo pipefail
           python -m backend.manage migrate
-          asset_id=$(python -c "import json; print(json.load(open('puzzles/private/targets.json'))['targets']['albert-einstein'])")
-          python -m backend.manage configure-puzzle --date "$(date -u +%F)" --asset-id "$asset_id"
+          puzzle_id=$(python -c "import json; print(json.load(open('puzzles/private/targets.json'))['targets']['albert-einstein'])")
+          python -m backend.manage configure-puzzle --date "$(date -u +%F)" --puzzle-id "$puzzle_id"
       - name: Start API
         run: |
           set -euo pipefail

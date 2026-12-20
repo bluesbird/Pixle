@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.catalogue import person_aliases, verified_levels
-from backend.database import Person, Player, Puzzle
+from backend.database import DailyPuzzle, Person, Player
 from backend.errors import ApiError, ErrorCode
 
 
