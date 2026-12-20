@@ -196,6 +196,18 @@ class ApiTests(unittest.TestCase):
             session.execute(delete(Person))
         self.assertError(self.client.post("/api/practice/mosaic"), 404, "practice_unavailable")
 
+    def test_mosaic_practice_never_shows_todays_daily_puzzle(self):
+        second_target = next(person_id for person_id, puzzle_id in TARGETS.items() if puzzle_id == SECOND_PUZZLE_ID)
+        with Session(self.engine) as session, session.begin():
+            session.execute(delete(Person).where(Person.id.not_in(["albert-einstein", second_target])))
+        puzzle_ids = {self.client.post("/api/practice/mosaic").json()["puzzle_id"] for _ in range(20)}
+        self.assertEqual(puzzle_ids, {SECOND_PUZZLE_ID})
+
+    def test_mosaic_practice_is_unavailable_when_only_todays_target_remains(self):
+        with Session(self.engine) as session, session.begin():
+            session.execute(delete(Person).where(Person.id != "albert-einstein"))
+        self.assertError(self.client.post("/api/practice/mosaic"), 404, "practice_unavailable")
+
     def test_practice_game_expires_a_day_after_its_last_guess(self):
         now = [1000.0]
         day = 24 * 60 * 60

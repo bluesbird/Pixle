@@ -145,7 +145,10 @@ class PracticeService:
 
     def start_practice_mosaic(self, request: Request, session):
         existing_player = player(session, request)
+        current = session.get(DailyPuzzle, self.context.current_date())
         catalogue = set(session.scalars(select(Person.id)))
+        if current:
+            catalogue.discard(current.target_id)
         choices = [(target_id, puzzle_id) for target_id, puzzle_id in self.context.targets.items()
                    if target_id in catalogue]
         if not choices:
