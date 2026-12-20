@@ -212,7 +212,7 @@ h3 { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; margin: 0 
 .panel-tail .daily-record h3 { text-align: center; }
 .panel-tail .daily-record dl { justify-content: center; }
 .daily-record dl { display: flex; gap: 0; margin: 0; }
-.daily-record dl div { display: flex; flex-direction: column-reverse; gap: 4px; padding: 0 16px; }
+.daily-record dl div { display: flex; flex-direction: column-reverse; align-items: center; gap: 4px; padding: 0 16px; }
 .daily-record dl div + div { border-left: 1px solid #d9ddce; }
 .daily-record dl div:first-child { padding-left: 0; }
 .daily-record dt { font-size: 11px; color: #6a7165; }
