@@ -1,8 +1,8 @@
 import type { FinishedGame, Game, Pending, Person, PracticeKind } from "./api";
 
-/** Rules and formatting for a round, free of React and network code. */
+/** Rules and formatting for a game, free of React and network code. */
 
-/** Which image is shown: a reveal level, or the original portrait after the round. */
+/** Which image is shown: a level, or the original portrait after the game. */
 export type Preview = "original" | number;
 
 export const MAX_SUGGESTIONS = 7;
@@ -36,18 +36,18 @@ export function matchPeople(query: string, people: Person[], guesses: Game["gues
   }).slice(0, MAX_SUGGESTIONS);
 }
 
-/** Identifies one round: the daily puzzle, or one practice game. */
-export function roundKey(game: Game) {
+/** Identifies one game: the daily game, or one practice game. */
+export function gameKey(game: Game) {
   return `${game.puzzle_id}:${game.practice_id ?? ""}`;
 }
 
 export function practiceKind(game: Game | null): PracticeKind | null {
   if (game?.mode !== "practice") return null;
-  return game.puzzle_id.startsWith("practice-") ? "random" : "mosaic";
+  return game.puzzle_id.startsWith("practice-") ? "pixelated" : "mosaic";
 }
 
 /** Creates a guess with a fresh idempotency key. */
-export function createAttempt(game: Game, guess: string): Pending {
+export function createGuess(game: Game, guess: string): Pending {
   const request_id = crypto.randomUUID();
   if (game.mode === "daily") return { mode: "daily", date: game.date, guess, request_id };
   return { mode: "practice", practice_id: game.practice_id, guess, request_id };

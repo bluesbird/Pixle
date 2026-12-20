@@ -17,7 +17,7 @@ class MosaicTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         self.records = []
-        for identifier, color in [("answer-person", (240, 0, 0)),
+        for identifier, color in [("target-person", (240, 0, 0)),
                                   ("red-tile", (220, 0, 0)),
                                   ("blue-tile", (0, 0, 220))]:
             path = self.root / f"{identifier}.jpg"
@@ -29,13 +29,13 @@ class MosaicTests(unittest.TestCase):
             })
 
     def build(self, **kwargs):
-        return build_puzzle(self.records, self.root, "answer-person", size=24,
+        return build_puzzle(self.records, self.root, "target-person", size=24,
                             grids=kwargs.pop("grids", (2, 4, 8)), **kwargs)
 
     def test_levels_color_matching_exclusion_and_public_metadata(self):
         files, private = self.build()
         manifest = json.loads(files["manifest.json"])
-        self.assertNotIn("answer-person", files["manifest.json"].decode())
+        self.assertNotIn("target-person", files["manifest.json"].decode())
         self.assertNotIn("target", manifest)
         self.assertEqual([level["grid"] for level in manifest["levels"]], [2, 4, 8])
         for level, assignments in zip(manifest["levels"], private["levels"]):
@@ -74,7 +74,7 @@ class MosaicTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unknown target"):
             build_puzzle(self.records, self.root, "missing")
         with self.assertRaisesRegex(ValueError, "other portrait"):
-            build_puzzle(self.records[:1], self.root, "answer-person")
+            build_puzzle(self.records[:1], self.root, "target-person")
         self.records[1]["output_sha256"] = "invalid"
         with self.assertRaisesRegex(ValueError, "hash mismatch"):
             self.build()

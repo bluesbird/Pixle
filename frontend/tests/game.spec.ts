@@ -12,12 +12,12 @@ const people = [
 const tinyImage = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+qfkAAAAASUVORK5CYII=", "base64");
 
 type Submission = { guess: string; request_id: string };
-type MockGuess = { attempt: number; skipped: false; name: string; correct: boolean } |
-  { attempt: number; skipped: true; correct: false };
+type MockGuess = { number: number; skipped: false; name: string; correct: boolean } |
+  { number: number; skipped: true; correct: false };
 type MockLevel = { level: number; grid: number; width: number; height: number; url: string };
 
-/** One mocked round: the turn rules both modes share, as the server applies them. */
-function mockRound(targetId: string) {
+/** One mocked game: the guess rules both modes share, as the server applies them. */
+function mockGame(targetId: string) {
   const guesses: MockGuess[] = [];
   const requests = new Set<string>();
   return {
@@ -28,7 +28,7 @@ function mockRound(targetId: string) {
     },
     skip(requestId: string) {
       if (requests.has(requestId)) return;
-      guesses.push({ attempt: guesses.length + 1, skipped: true, correct: false });
+      guesses.push({ number: guesses.length + 1, skipped: true, correct: false });
       requests.add(requestId);
     },
     /** Records a new guess, or returns the error response the server would send. */
@@ -39,7 +39,7 @@ function mockRound(targetId: string) {
       if (guesses.some((g) => !g.skipped && g.name === person.name)) {
         return { status: 409, json: { detail: "Duplicate", code: "already_guessed" } };
       }
-      guesses.push({ attempt: guesses.length + 1, skipped: false, name: person.name, correct: person.id === targetId });
+      guesses.push({ number: guesses.length + 1, skipped: false, name: person.name, correct: person.id === targetId });
       requests.add(body.request_id);
       return "recorded";
     },
@@ -47,15 +47,15 @@ function mockRound(targetId: string) {
       const won = guesses.at(-1)?.correct ?? false;
       const status = won ? "won" : guesses.length === 5 ? "lost" : "playing";
       const level = Math.min(status === "playing" ? guesses.length + 1 : Math.max(1, guesses.length), 5);
-      return { status, attempts: guesses.length, max_attempts: 5, level: levels[level - 1], levels, guesses };
+      return { status, guesses_used: guesses.length, max_guesses: 5, level: levels[level - 1], levels, guesses };
     },
   };
 }
 
 async function mockApi(page: Page, options: { empty?: boolean; commitAndDrop?: boolean } = {}) {
-  const daily = mockRound("albert-einstein");
+  const daily = mockGame("albert-einstein");
   const practiceTarget = "tom-hanks";
-  const practiceRound = mockRound(practiceTarget);
+  const practiceGame = mockGame(practiceTarget);
   const submissions: Submission[] = [];
   const practiceId = "abcdef0123456789abcdef0123456789";
   let dropped = false;
@@ -69,21 +69,21 @@ async function mockApi(page: Page, options: { empty?: boolean; commitAndDrop?: b
     route.fulfill({ status: 200, body: tinyImage, contentType: "image/png" });
   });
   const current = () => {
-    const round = daily.view(levels);
+    const state = daily.view(levels);
     return {
-      date: "2026-10-28", puzzle_id: puzzleId, mode: "daily", ...round, credits_url: `/puzzles/${puzzleId}/credits.md`,
-      ...(round.status === "playing" ? {} : {
-        answer: "Albert Einstein", score: round.status === "won" ? (6 - round.attempts) * 100 : 0,
-        original_image_url: "/api/people/albert-einstein/photo",
+      date: "2026-10-28", puzzle_id: puzzleId, mode: "daily", ...state, credits_url: `/puzzles/${puzzleId}/credits.md`,
+      ...(state.status === "playing" ? {} : {
+        target_name: "Albert Einstein", score: state.status === "won" ? (6 - state.guesses_used) * 100 : 0,
+        portrait_url: "/api/people/albert-einstein/portrait",
       }),
     };
   };
   const practice = () => {
-    const round = practiceRound.view(practiceLevels);
+    const state = practiceGame.view(practiceLevels);
     return {
       date: "2026-10-28", puzzle_id: "practice-abcdef0123456789", mode: "practice", practice_id: practiceId,
-      ...round, credits_url: "/api/people",
-      ...(round.status === "playing" ? {} : { answer: "Tom Hanks", original_image_url: `/api/people/${practiceTarget}/photo` }),
+      ...state, credits_url: "/api/people",
+      ...(state.status === "playing" ? {} : { target_name: "Tom Hanks", portrait_url: `/api/people/${practiceTarget}/portrait` }),
     };
   };
   await page.route("**/api/**", async (route) => {
@@ -92,11 +92,11 @@ async function mockApi(page: Page, options: { empty?: boolean; commitAndDrop?: b
     if (url.pathname.startsWith(`/api/practice/${practiceId}/level-`)) {
       return route.fulfill({ status: 200, body: tinyImage, contentType: "image/png" });
     }
-    if (url.pathname.startsWith("/api/people/") && url.pathname.endsWith("/photo")) {
+    if (url.pathname.startsWith("/api/people/") && url.pathname.endsWith("/portrait")) {
       return route.fulfill({ status: 200, body: tinyImage, contentType: "image/png" });
     }
     if (url.pathname === "/api/people") return route.fulfill({ json: people });
-    if (url.pathname === "/api/stats/me") {
+    if (url.pathname === "/api/daily-record") {
       return route.fulfill({ json: {
         played: current().status === "playing" ? 0 : 1,
         won: current().status === "won" ? 1 : 0, total_score: current().score ?? 0,
@@ -107,24 +107,24 @@ async function mockApi(page: Page, options: { empty?: boolean; commitAndDrop?: b
       if (failDaily) return route.fulfill({ status: 503, json: { detail: "Unavailable" } });
       return route.fulfill({ json: current() });
     }
-    if (url.pathname === "/api/practice/random") {
-      practiceRound.reset();
+    if (url.pathname === "/api/practice/pixelated") {
+      practiceGame.reset();
       return route.fulfill({ json: practice() });
     }
     if (url.pathname === "/api/practice/mosaic") {
-      practiceRound.reset();
+      practiceGame.reset();
       const today = current();
       return route.fulfill({ json: {
         ...today,
         mode: "practice",
         practice_id: practiceId,
         status: "playing",
-        attempts: 0,
+        guesses_used: 0,
         level: today.levels[0],
         guesses: [],
         score: undefined,
-        answer: undefined,
-        original_image_url: undefined,
+        target_name: undefined,
+        portrait_url: undefined,
       } });
     }
     if (practiceExpired && url.pathname.startsWith(`/api/practice/${practiceId}`)) {
@@ -135,7 +135,7 @@ async function mockApi(page: Page, options: { empty?: boolean; commitAndDrop?: b
       const body = route.request().postDataJSON() as { request_id: string };
       submissions.push({ guess: "__skip__", request_id: body.request_id });
       if (url.pathname === `/api/practice/${practiceId}/skip`) {
-        practiceRound.skip(body.request_id);
+        practiceGame.skip(body.request_id);
         return route.fulfill({ json: practice() });
       }
       daily.skip(body.request_id);
@@ -145,7 +145,7 @@ async function mockApi(page: Page, options: { empty?: boolean; commitAndDrop?: b
       const body = route.request().postDataJSON() as Submission;
       submissions.push(body);
       const practiceGuess = url.pathname === `/api/practice/${practiceId}/guesses`;
-      const outcome = (practiceGuess ? practiceRound : daily).guess(body);
+      const outcome = (practiceGuess ? practiceGame : daily).guess(body);
       if (typeof outcome === "object") return route.fulfill(outcome);
       if (!practiceGuess && outcome === "recorded" && options.commitAndDrop && !dropped) {
         dropped = true;
@@ -183,13 +183,13 @@ async function openGame(page: Page) {
 test("keyboard suggestions, reveals, completion, and reload", async ({ page }) => {
   await mockApi(page);
   await openGame(page);
-  await expect(page.getByRole("img", { name: /detail level 1/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /detail level 1 of/i })).toBeVisible();
   await page.getByRole("combobox").fill("Tay");
   await page.getByRole("combobox").press("ArrowDown");
   await expect(page.getByRole("option", { name: "Taylor Swift" })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("combobox").press("Enter");
   await page.getByRole("button", { name: "Make a guess" }).click();
-  await expect(page.getByRole("img", { name: /detail level 2/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /detail level 2 of/i })).toBeVisible();
   await expect(page.getByText("Not quite", { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByText("Taylor Swift", { exact: true })).toBeVisible();
@@ -201,7 +201,7 @@ test("keyboard suggestions, reveals, completion, and reload", async ({ page }) =
   await expect(correctGuess).toHaveCSS("color", progressColor);
   await expect(page.locator(".result .score")).toHaveText("400");
   await page.getByRole("button", { name: "Show detail level 1" }).click();
-  await expect(page.getByRole("img", { name: /detail level 1/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /detail level 1 of/i })).toBeVisible();
   await page.getByRole("button", { name: "THE BIG PICTURE" }).click();
   await expect(page.getByRole("img", { name: /original portrait/i })).toBeVisible();
   await expect(page.getByRole("link", { name: /Photo credits/ })).toHaveAttribute("href", `/puzzles/${puzzleId}/credits.md`);
@@ -224,7 +224,7 @@ test("committed but interrupted submissions retain UUID across reload", async ({
   expect(api.guesses).toHaveLength(1);
 });
 
-test("a pending submission that finished the round can be confirmed after reload", async ({ page }) => {
+test("a pending submission that finished the game can be confirmed after reload", async ({ page }) => {
   const api = await mockApi(page, { commitAndDrop: true });
   await openGame(page);
   await guess(page, "Albert Einstein");
@@ -270,19 +270,19 @@ test("refresh failure preserves the current mosaic and guess history", async ({ 
   api.setFailDaily(true);
   await page.getByRole("button", { name: "Refresh progress" }).click();
   await expect(page.locator(".error-box[role='alert']")).toContainText("temporarily unavailable");
-  await expect(page.getByRole("img", { name: /detail level 2/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /detail level 2 of/i })).toBeVisible();
   await expect(page.getByText("Adele", { exact: true })).toBeVisible();
   await expect(page.getByRole("combobox")).toHaveValue("Unknown");
 });
 
-test("an expired practice round explains itself and refresh returns to the daily puzzle", async ({ page }) => {
+test("an expired practice game explains itself and refresh returns to the daily puzzle", async ({ page }) => {
   const api = await mockApi(page);
   await openGame(page);
   await startPractice(page, "Pixelated");
   await expect(page.getByText("Practice mode (unscored)")).toBeVisible();
   api.expirePractice();
   await guess(page, "Adele");
-  await expect(page.locator(".error-box[role='alert']")).toContainText("This practice round has expired");
+  await expect(page.locator(".error-box[role='alert']")).toContainText("This practice game has expired");
   await page.getByRole("button", { name: "Refresh progress" }).click();
   await expect(page.getByText("DAILY / UTC")).toBeVisible();
   await expect(page.locator(".error-box")).toHaveCount(0);
@@ -327,7 +327,7 @@ test("a mouse click on a suggestion submits it", async ({ page, isMobile }) => {
   await openGame(page);
   await page.getByRole("combobox", { name: "Your guess" }).fill("ade");
   await page.getByRole("option", { name: "Adele" }).click();
-  await expect(page.getByRole("img", { name: /detail level 2/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /detail level 2 of/i })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Your guess" })).toHaveValue("");
 });
 
@@ -375,59 +375,59 @@ test("follows system theme until a manual choice is saved", async ({ page }) => 
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
-test("random practice rounds are unscored and replayable", async ({ page }) => {
+test("pixelated practice games are unscored and replayable", async ({ page }) => {
   await mockApi(page);
   await openGame(page);
   const practiceMenu = page.getByRole("button", { name: "Practice", exact: true });
-  const pixlePractice = page.getByRole("button", { name: "Pixelated", exact: true });
+  const pixelatedPractice = page.getByRole("button", { name: "Pixelated", exact: true });
   const mosaicPractice = page.getByRole("button", { name: "Mosaic", exact: true });
-  await expect(pixlePractice).toHaveCount(0);
+  await expect(pixelatedPractice).toHaveCount(0);
   await practiceMenu.click();
   await expect(practiceMenu).toHaveAttribute("aria-expanded", "true");
-  await expect(pixlePractice).toHaveAttribute("aria-pressed", "false");
+  await expect(pixelatedPractice).toHaveAttribute("aria-pressed", "false");
   await expect(mosaicPractice).toHaveAttribute("aria-pressed", "false");
-  await pixlePractice.click();
+  await pixelatedPractice.click();
   await expect(practiceMenu).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByText("Practice mode (unscored)")).toBeVisible();
   await practiceMenu.click();
-  await expect(pixlePractice).toHaveAttribute("aria-pressed", "true");
+  await expect(pixelatedPractice).toHaveAttribute("aria-pressed", "true");
   await expect(mosaicPractice).toHaveAttribute("aria-pressed", "false");
-  await expect(pixlePractice).not.toHaveCSS("background-color", await mosaicPractice.evaluate((button) => getComputedStyle(button).backgroundColor));
+  await expect(pixelatedPractice).not.toHaveCSS("background-color", await mosaicPractice.evaluate((button) => getComputedStyle(button).backgroundColor));
   await page.keyboard.press("Escape");
-  await expect(pixlePractice).toHaveCount(0);
+  await expect(pixelatedPractice).toHaveCount(0);
   await expect(practiceMenu).toBeFocused();
-  await expect(page.getByRole("img", { name: /detail level 1/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /detail level 1 of/i })).toBeVisible();
   await page.getByRole("button", { name: "Skip" }).click();
   await expect(page.getByText("Skipped", { exact: true })).toBeVisible();
-  await expect(page.getByRole("img", { name: /detail level 2/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /detail level 2 of/i })).toBeVisible();
   await guess(page, "Tom Hanks");
   await expect(page.getByRole("heading", { name: "Meet this face." })).toBeVisible();
   await expect(page.locator(".result .score")).toHaveCount(0);
   await page.getByRole("button", { name: "Play next" }).click();
   await expect(page.getByText("Practice mode (unscored)")).toBeVisible();
-  await expect(page.getByRole("img", { name: /detail level 1/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /detail level 1 of/i })).toBeVisible();
   await practiceMenu.click();
-  await expect(pixlePractice).toHaveAttribute("aria-pressed", "true");
+  await expect(pixelatedPractice).toHaveAttribute("aria-pressed", "true");
 });
 
-test("a detail level picked after one round does not carry over to the next", async ({ page }) => {
+test("a level picked after one game does not carry over to the next", async ({ page }) => {
   await mockApi(page);
   await openGame(page);
   await guess(page, "Albert Einstein");
   await page.getByRole("button", { name: "Show detail level 1" }).click();
-  await expect(page.getByRole("img", { name: /detail level 1/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /detail level 1 of/i })).toBeVisible();
   await startPractice(page, "Pixelated");
-  await expect(page.getByRole("img", { name: /detail level 1/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /detail level 1 of/i })).toBeVisible();
   await guess(page, "Tom Hanks");
   await expect(page.getByRole("img", { name: /original portrait/i })).toBeVisible();
   await expect(page.getByRole("button", { name: "THE BIG PICTURE" })).toHaveAttribute("aria-pressed", "true");
 });
 
-test("random mosaic practice mode can be started", async ({ page }) => {
+test("mosaic practice can be started", async ({ page }) => {
   await mockApi(page);
   await openGame(page);
   const practiceMenu = page.getByRole("button", { name: "Practice", exact: true });
-  const pixlePractice = page.getByRole("button", { name: "Pixelated", exact: true });
+  const pixelatedPractice = page.getByRole("button", { name: "Pixelated", exact: true });
   const mosaicPractice = page.getByRole("button", { name: "Mosaic", exact: true });
   await practiceMenu.click();
   await page.getByRole("heading", { name: "Guess the famous person." }).click();
@@ -436,7 +436,7 @@ test("random mosaic practice mode can be started", async ({ page }) => {
   await expect(page.getByText("Practice mode (unscored)")).toBeVisible();
   await practiceMenu.click();
   await expect(mosaicPractice).toHaveAttribute("aria-pressed", "true");
-  await expect(pixlePractice).toHaveAttribute("aria-pressed", "false");
+  await expect(pixelatedPractice).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByText("PRACTICE / UNSCORED")).toBeVisible();
-  await expect(page.getByRole("img", { name: /detail level 1/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /detail level 1 of/i })).toBeVisible();
 });

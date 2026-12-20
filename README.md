@@ -1,18 +1,18 @@
 # Pixle
 
-Guess the famous person hidden in a photo mosaic. Five attempts; each wrong guess or skip reveals more detail.
+Guess the famous person hidden in a photo mosaic. Five guesses; each wrong guess or skip reveals more detail.
 
 <p align="center">
-  <img src="puzzles/public/bbde88819742bd384112a358/level-01.jpg" alt="Einstein mosaic at level 1" width="30%">
-  <img src="puzzles/public/bbde88819742bd384112a358/level-03.jpg" alt="Einstein mosaic at level 3" width="30%">
-  <img src="puzzles/public/bbde88819742bd384112a358/level-05.jpg" alt="Einstein mosaic at level 5" width="30%">
+  <img src="puzzles/public/bbde88819742bd384112a358/level-01.jpg" alt="Einstein mosaic at detail level 1" width="30%">
+  <img src="puzzles/public/bbde88819742bd384112a358/level-03.jpg" alt="Einstein mosaic at detail level 3" width="30%">
+  <img src="puzzles/public/bbde88819742bd384112a358/level-05.jpg" alt="Einstein mosaic at detail level 5" width="30%">
   <br>
-  <em>Albert Einstein at levels 1, 3, and 5.</em>
+  <em>Albert Einstein at detail levels 1, 3, and 5.</em>
 </p>
 
 **Tip:** Step back to see the face formed by the tiles, not the individual portraits.
 
-One shared puzzle every day at midnight UTC. Solve earlier for more points, or try unscored mosaic and pixelated practice rounds. No signup required.
+One shared puzzle every day at midnight UTC. Solve earlier for more points, or try unscored mosaic and pixelated practice games. No signup required.
 
 **Play the game**: https://pixle.duckdns.org
 
@@ -28,9 +28,9 @@ Caddy serves public mosaics; FastAPI handles guesses and game state. The API als
 
 1. Browser opens the daily puzzle (`/api/puzzles/daily`) and current progress.
 2. Player submits a guess (`/api/puzzles/{date}/guesses`) or skips (`/api/puzzles/{date}/skip`) with an idempotency UUID.
-3. Backend validates and persists the attempt atomically in PostgreSQL.
-4. UI advances to the next reveal level until win/loss, then shows answer and score.
-5. Optional practice rounds run via `/api/practice/*` without affecting daily stats.
+3. Backend validates and persists the guess atomically in PostgreSQL.
+4. UI advances to the next level until win/loss, then shows the target and score.
+5. Optional practice games run via `/api/practice/*` without affecting the daily record.
 
 ## Technology stack
 
@@ -44,12 +44,12 @@ Caddy serves public mosaics; FastAPI handles guesses and game state. The API als
 
 ## Key decisions
 
-- **Generate daily mosaics offline:** daily rounds need no image processing. The files are public, so players can bypass reveals by opening finer-level URLs.
-- **Keep scoring in the API:** the final attempt and score are saved in one database transaction; retrying the same request UUID does not consume another attempt.
+- **Generate daily mosaics offline:** daily games need no image processing. The files are public, so players can bypass reveals by opening finer-level URLs.
+- **Keep scoring in the API:** the final guess and score are saved in one database transaction; retrying the same request UUID does not use up another guess.
 
 ## App demo
 
-Each attempt reveals a more detailed mosaic while keeping guesses and skips visible.
+Each guess reveals a more detailed mosaic while keeping guesses and skips visible.
 
 <p align="center">
   <img src="docs/assets/pixle-daily-level-01.png" width="49%" alt="Pixle daily game at detail level 1">
@@ -61,10 +61,10 @@ Each attempt reveals a more detailed mosaic while keeping guesses and skips visi
   <img src="docs/assets/pixle-daily-level-04.png" width="49%" alt="Pixle daily game at detail level 4 after an incorrect guess">
 </p>
 
-After the round, the original portrait, answer, score, and attempt history are shown.
+After the game, the original portrait, target, score, and guess history are shown.
 
 <p align="center">
-  <img src="docs/assets/pixle-daily-result.png" width="100%" alt="Completed daily puzzle revealing George Clooney, with 200 points earned in four guesses">
+  <img src="docs/assets/pixle-daily-result.png" width="100%" alt="Finished daily puzzle revealing George Clooney, with 200 points earned in four guesses">
 </p>
 
 _See [photo credits](puzzles/public/bbde88819742bd384112a358/credits.md)._

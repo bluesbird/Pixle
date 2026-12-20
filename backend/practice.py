@@ -10,7 +10,7 @@ from fastapi.responses import Response as RawResponse
 from PIL import Image
 from sqlalchemy import select
 
-from backend.catalog import resolve_person
+from backend.catalogue import resolve_person
 from backend.database import Person, Puzzle
 from backend.errors import ApiError, ErrorCode
 from backend.rules import finish_status, level_outputs, visible_level
@@ -19,7 +19,7 @@ from backend.services import player, portrait_path, portrait_url
 
 
 PRACTICE_GRIDS = (8, 12, 24, 48, 96)
-# Practice rounds live in memory, so they expire and each player keeps only a few.
+# Practice games live in memory, so they expire and each player keeps only a few.
 PRACTICE_TTL_SECONDS = 24 * 60 * 60
 PRACTICE_ROUNDS_PER_PLAYER = 20
 
@@ -34,7 +34,7 @@ class PracticeGame:
     credits_url: str
     files: dict[str, bytes] = field(default_factory=dict)
     status: str = "playing"
-    attempts: int = 0
+    guesses_used: int = 0
     guesses: list[GuessOutput] = field(default_factory=list)
     # Request ID to the guessed person's ID, or None for a skip.
     requests: dict[str, str | None] = field(default_factory=dict)
@@ -61,7 +61,7 @@ class PracticeService:
         return game
 
     def _store(self, game):
-        """Adds a round after dropping expired rounds and the player's least recently active ones."""
+        """Adds a game after dropping expired games and the player's least recently active ones."""
         with self.lock:
             now = monotonic()
             for practice_id in [key for key, other in self.games.items() if other.expired(now)]:
@@ -79,17 +79,17 @@ class PracticeService:
             mode="practice",
             practice_id=state.id,
             status=state.status,
-            attempts=state.attempts,
-            max_attempts=len(state.levels),
-            level=visible_level(state.levels, state.attempts, state.status),
+            guesses_used=state.guesses_used,
+            max_guesses=len(state.levels),
+            level=visible_level(state.levels, state.guesses_used, state.status),
             levels=state.levels,
             guesses=state.guesses,
             credits_url=state.credits_url,
-            original_image_url=portrait_url(self.context, state.target_id) if state.status != "playing" else None,
-            answer=session.get(Person, state.target_id).name if state.status != "playing" else None,
+            portrait_url=portrait_url(self.context, state.target_id) if state.status != "playing" else None,
+            target_name=session.get(Person, state.target_id).name if state.status != "playing" else None,
         )
 
-    def _create_random_practice(self, session, existing_player, source_puzzle, excluded_target):
+    def _create_pixelated_practice(self, session, existing_player, source_puzzle, excluded_target):
         choices = list(session.scalars(select(Person.id)))
         if excluded_target is not None:
             choices = [person_id for person_id in choices if person_id != excluded_target]
@@ -124,21 +124,21 @@ class PracticeService:
         self._store(game)
         return game
 
-    def _create_mosaic_practice(self, existing_player, target_id, asset_id):
+    def _create_mosaic_practice(self, existing_player, target_id, puzzle_id):
         practice_id = uuid4().hex
-        levels = level_outputs(asset_id, self.context.levels[asset_id])
+        levels = level_outputs(puzzle_id, self.context.levels[puzzle_id])
         game = PracticeGame(
             id=practice_id, player_id=existing_player.token_hash, target_id=target_id,
-            puzzle_id=asset_id, levels=levels, credits_url=f"/puzzles/{asset_id}/credits.md",
+            puzzle_id=puzzle_id, levels=levels, credits_url=f"/puzzles/{puzzle_id}/credits.md",
         )
         self._store(game)
         return game
 
-    def start_practice_random(self, request: Request, session):
+    def start_practice_pixelated(self, request: Request, session):
         existing_player = player(session, request)
         current = session.get(Puzzle, self.context.current_date())
         source_puzzle = current or session.scalar(select(Puzzle).order_by(Puzzle.date.desc()))
-        state = self._create_random_practice(
+        state = self._create_pixelated_practice(
             session, existing_player, source_puzzle, current.target_id if current else None
         )
         return self._practice_output(session, state)
@@ -146,7 +146,7 @@ class PracticeService:
     def start_practice_mosaic(self, request: Request, session):
         existing_player = player(session, request)
         catalogue = set(session.scalars(select(Person.id)))
-        choices = [(target_id, asset_id) for target_id, asset_id in self.context.targets.items()
+        choices = [(target_id, puzzle_id) for target_id, puzzle_id in self.context.targets.items()
                    if target_id in catalogue]
         if not choices:
             raise ApiError(404, ErrorCode.PRACTICE_UNAVAILABLE, "No mosaic puzzle is available for practice")
@@ -173,14 +173,14 @@ class PracticeService:
                 raise ApiError(409, ErrorCode.GAME_FINISHED, "This practice game is already finished")
             if person.id in state.requests.values():
                 raise ApiError(409, ErrorCode.ALREADY_GUESSED, "This person has already been guessed")
-            state.attempts += 1
+            state.guesses_used += 1
             correct = person.id == state.target_id
             state.guesses.append(GuessOutput(
-                attempt=state.attempts, skipped=False, name=person.name, correct=correct
+                number=state.guesses_used, skipped=False, name=person.name, correct=correct
             ))
             state.requests[request_id] = person.id
             state.last_active = monotonic()
-            state.status = finish_status(state.attempts, len(state.levels), correct)
+            state.status = finish_status(state.guesses_used, len(state.levels), correct)
         return self._practice_output(session, state)
 
     def skip_practice_guess(self, practice_id: str, body, request: Request, session):
@@ -194,13 +194,13 @@ class PracticeService:
                 return self._practice_output(session, state)
             if state.status != "playing":
                 raise ApiError(409, ErrorCode.GAME_FINISHED, "This practice game is already finished")
-            state.attempts += 1
+            state.guesses_used += 1
             state.guesses.append(GuessOutput(
-                attempt=state.attempts, skipped=True, correct=False
+                number=state.guesses_used, skipped=True, correct=False
             ))
             state.requests[request_id] = None
             state.last_active = monotonic()
-            state.status = finish_status(state.attempts, len(state.levels), False)
+            state.status = finish_status(state.guesses_used, len(state.levels), False)
         return self._practice_output(session, state)
 
     def practice_level(self, practice_id: str, level: int, request: Request, session):

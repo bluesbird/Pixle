@@ -13,44 +13,44 @@ from backend.errors import ApiError, ErrorCode
 
 ROOT = Path(__file__).resolve().parents[1]
 
-PERSON_BYNAMES = {
+EXTRA_ALIASES = {
     "elizabeth-ii": {"queen", "the queen", "queen elizabeth"},
     "elvis-presley": {"king", "the king"},
     "dwayne-johnson": {"the rock", "dwayne the rock johnson"},
 }
 
 
-def normalize_answer(value):
+def normalize_name(value):
     value = unicodedata.normalize("NFKD", value.casefold())
     return "".join(character for character in value
                    if character.isalnum() and not unicodedata.combining(character))
 
 
 def resolve_person(session, guess):
-    answer = normalize_answer(guess)
-    candidates = [p for p in session.scalars(select(Person)) if answer in p.aliases]
+    name = normalize_name(guess)
+    candidates = [p for p in session.scalars(select(Person)) if name in p.aliases]
     if len(candidates) != 1:
         raise ApiError(422, ErrorCode.UNKNOWN_PERSON, "Choose an unambiguous person from the catalogue")
     return candidates[0]
 
 
 def person_aliases(record):
-    bynames = PERSON_BYNAMES.get(record["id"], set())
+    extra = EXTRA_ALIASES.get(record["id"], set())
     return sorted({
-        normalize_answer(record["name"]), normalize_answer(record["wikipedia_title"]),
-        normalize_answer(record["id"]),
-        *(normalize_answer(value) for value in bynames),
+        normalize_name(record["name"]), normalize_name(record["wikipedia_title"]),
+        normalize_name(record["id"]),
+        *(normalize_name(value) for value in extra),
     })
 
 
-def verified_levels(puzzle_root, asset_id):
+def verified_levels(puzzle_root, puzzle_id):
     """Checks a generated puzzle's public files against its private record; returns (private, levels)."""
-    if not re.fullmatch(r"[a-f0-9]{24}", asset_id):
-        raise ValueError("Asset ID must contain exactly 24 lowercase hexadecimal characters")
-    private = json.loads((puzzle_root / "private" / f"{asset_id}.json").read_text(encoding="utf-8"))
-    public = puzzle_root / "public" / asset_id
+    if not re.fullmatch(r"[a-f0-9]{24}", puzzle_id):
+        raise ValueError("Puzzle ID must contain exactly 24 lowercase hexadecimal characters")
+    private = json.loads((puzzle_root / "private" / f"{puzzle_id}.json").read_text(encoding="utf-8"))
+    public = puzzle_root / "public" / puzzle_id
     manifest = json.loads((public / "manifest.json").read_text(encoding="utf-8"))
-    if private["puzzle_id"] != asset_id or manifest["puzzle_id"] != asset_id:
+    if private["puzzle_id"] != puzzle_id or manifest["puzzle_id"] != puzzle_id:
         raise ValueError("Puzzle IDs do not match")
     levels = manifest["levels"]
     if (manifest["schema_version"] != 1 or not levels
@@ -77,10 +77,10 @@ def verified_levels(puzzle_root, asset_id):
     return private, levels
 
 
-def configure_puzzle(engine, puzzle_date, asset_id, puzzle_root=ROOT / "puzzles",
+def configure_puzzle(engine, puzzle_date, puzzle_id, puzzle_root=ROOT / "puzzles",
                      metadata_path=ROOT / "people" / "metadata.json"):
-    """Import a reviewed offline puzzle; never accept answer data via HTTP."""
-    private, levels = verified_levels(puzzle_root, asset_id)
+    """Import a reviewed offline puzzle; never accept target data via HTTP."""
+    private, levels = verified_levels(puzzle_root, puzzle_id)
     metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
     records = metadata["people"]
     if any(p["status"] != "downloaded" or p["visual_review"] != "contact-sheet-reviewed"
@@ -100,7 +100,7 @@ def configure_puzzle(engine, puzzle_date, asset_id, puzzle_root=ROOT / "puzzles"
     with Session(engine) as session, session.begin():
         existing = session.get(Puzzle, puzzle_date)
         if existing:
-            if (existing.asset_id != asset_id or existing.target_id != target_id
+            if (existing.asset_id != puzzle_id or existing.target_id != target_id
                     or existing.levels != levels):
                 raise ValueError("A different puzzle is already assigned to this date")
             return
@@ -112,4 +112,4 @@ def configure_puzzle(engine, puzzle_date, asset_id, puzzle_root=ROOT / "puzzles"
             elif person.name != record["name"] or person.aliases != aliases:
                 raise ValueError(f"Catalogue changed for {record['id']}; migrate explicitly")
         session.flush()
-        session.add(Puzzle(date=puzzle_date, asset_id=asset_id, target_id=target_id, levels=levels))
+        session.add(Puzzle(date=puzzle_date, asset_id=puzzle_id, target_id=target_id, levels=levels))

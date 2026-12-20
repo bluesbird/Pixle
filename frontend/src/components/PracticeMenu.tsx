@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { PracticeKind } from "../api";
 
 const PRACTICE_MODES: { kind: PracticeKind; label: string }[] = [
-  { kind: "random", label: "Pixelated" },
+  { kind: "pixelated", label: "Pixelated" },
   { kind: "mosaic", label: "Mosaic" },
 ];
 
@@ -12,7 +12,7 @@ type Props = {
   onStart: (kind: PracticeKind) => void;
 };
 
-/** Masthead dropdown that starts a practice round. Closes on pick, Escape, or a click outside. */
+/** Masthead dropdown that starts a practice game. Closes on pick, Escape, or a click outside. */
 export function PracticeMenu({ active, disabled, onStart }: Props) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);

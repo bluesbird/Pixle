@@ -1,12 +1,12 @@
 # Pixle
 
-Daily guessing game: name the famous person hidden in a photo mosaic within five attempts.
+Daily guessing game: name the famous person hidden in a photo mosaic within five guesses.
 FastAPI + PostgreSQL backend, React + TypeScript + Vite frontend, and an offline Python
 pipeline that generates the mosaics. Start with README.md, then the README in each directory.
 
 ## Layout
 
-- `backend/`: FastAPI app. `routes.py` stays thin. Game logic lives in `daily.py` and `practice.py`, with the turn rules both share in `rules.py`. Models live in `database.py`. A leading `_` marks functions and methods that only their own file uses.
+- `backend/`: FastAPI app. `routes.py` stays thin. Game logic lives in `daily.py` and `practice.py`, with the guess rules both share in `rules.py`. Models live in `database.py`. A leading `_` marks functions and methods that only their own file uses.
 - `frontend/src/`: `api.ts` is the only network layer and validates every response with zod. `game.ts` holds the game rules with no React code. `hooks/` own state. `components/` render it.
 - `tools/`: offline people curation and mosaic generation.
 - `people/`: person metadata collected by scraping scripts and manually curated. Preserve existing manual corrections when updating or regenerating the data.
@@ -14,8 +14,8 @@ pipeline that generates the mosaics. Start with README.md, then the README in ea
 
 ## Architectural constraints
 
-- The server calculates all game state, including attempts, score, and answer. Never accept a result from the client.
-- Only `puzzles/public/` reaches the browser as static files. Never serve `puzzles/private/` or `people/` as static files, and never import them into the frontend. The one exception is the original portraits, which the API serves through `/api/people/{id}/photo`.
+- The server calculates all game state, including guesses, score, and target. Never accept a result from the client.
+- Only `puzzles/public/` reaches the browser as static files. Never serve `puzzles/private/` or `people/` as static files, and never import them into the frontend. The one exception is the original portraits, which the API serves through `/api/people/{id}/portrait`.
 - Guesses and skips are idempotent by `request_id`. Retries reuse the same UUID.
 - Daily boundaries are UTC.
 - Practice games live in process memory, so the API runs as a single process.
@@ -48,6 +48,7 @@ For local dev setup, PostgreSQL tests (`PIXLE_TEST_DATABASE_URL`), and the live 
 ## Working principles
 
 - Read the code you change and follow the patterns around it before you write anything new.
+- Name domain concepts with the terms in `GLOSSARY.md`, in code, comments, docs, and UI text, never with a term from its _Avoid_ lists. Database tables and columns keep their existing names, as do the model attributes that map them (`Game.attempts`, `Guess.attempt`, `Puzzle.asset_id`, `Result`).
 - Make the smallest change that solves the problem. Do not add abstractions, layers, or options for cases that do not exist yet.
 - For non-trivial tasks, investigate first, write a short plan, and then implement in small steps. Verify each step.
 - Keep each module and component focused on one job. Extend an existing module before you create a new one.

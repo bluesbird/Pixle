@@ -93,10 +93,10 @@ docker compose --env-file .env.production up -d api
 You can still pin a specific date manually if needed:
 
 ```sh
-docker compose --env-file .env.production exec api python -m backend.manage configure-puzzle --date YYYY-MM-DD --asset-id bbde88819742bd384112a358
+docker compose --env-file .env.production exec api python -m backend.manage configure-puzzle --date YYYY-MM-DD --puzzle-id bbde88819742bd384112a358
 ```
 
-Replace `YYYY-MM-DD` with an unassigned date. The asset ID above is the included
+Replace `YYYY-MM-DD` with an unassigned date. The puzzle ID above is the included
 Einstein example; other current IDs are listed in `puzzles/private/targets.json`.
 
 ## 5. Backup and restore runbook

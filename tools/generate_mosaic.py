@@ -159,7 +159,7 @@ def main():
     )
     public = write_puzzle(args.output, files, private)
     print(f"Generated {len(private['levels'])} levels: {public}")
-    print("Publish only the public directory; private contains the answer and tile assignments.")
+    print("Publish only the public directory; private contains the target and tile assignments.")
 
 
 if __name__ == "__main__":

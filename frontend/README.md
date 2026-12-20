@@ -19,8 +19,8 @@ npm run dev
 ```
 
 Open the printed local URL. Vite proxies `/api/*` to FastAPI and serves only
-`puzzles\public\` under `/puzzles/*`. The API owns sessions, attempts, scores,
-answers, and history. No private manifest or target mapping is imported into
+`puzzles\public\` under `/puzzles/*`. The API owns players, guesses, scores,
+targets, and history. No private manifest or target mapping is imported into
 the frontend bundle.
 
 ## Build and browser checks
@@ -61,19 +61,19 @@ to `puzzles\public\` on the same origin, as configured in
 - Search is accent-insensitive. Suggestions support Up/Down, Enter to select,
   and Escape to close. Clicking or tapping a suggestion submits it immediately;
   keyboard-selected names can be submitted with the button or Enter.
-- Use **Skip** to consume one attempt without typing a name.
+- Use **Skip** to use up one guess without typing a name.
 - The mosaic and guess history remain visible during recoverable API errors.
   Refresh retrieves authoritative server progress without discarding the input.
-- While a puzzle is active, the frontend preloads all reveal levels in the
+- While a puzzle is active, the frontend preloads all levels in the
   background to reduce per-level loading delay. Game responses include the
-  original portrait URL after completion; the UI preloads it at that point.
+  original portrait URL once the game is finished; the UI preloads it at that point.
 - A pending guess's date, text, and UUID are retained in session storage before
   sending it. A timeout or server error keeps the same UUID for retries, including
-  after reload. Only the server consumes attempts; the UI never guesses a score.
+  after reload. Only the server counts guesses; the UI never guesses a score.
   If storage is blocked, the UI warns that pending recovery is limited to the tab.
-- Session identity is an HttpOnly cookie, not a local-storage identifier.
-- Results show the answer only after completion.
+- Player identity is an HttpOnly cookie, not a local-storage identifier.
+- Results show the target only once the game is finished.
 - Every puzzle links its image credits. All photos retain their individual licenses.
 - Practice mode is unscored. You can test:
-  - random pixel-style practice mosaics,
-  - random mosaic practice that reuses available `/puzzles` levels.
+  - pixelated practice, built from a random portrait,
+  - mosaic practice, which reuses a random puzzle from `/puzzles`.

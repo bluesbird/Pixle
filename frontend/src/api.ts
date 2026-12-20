@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const publicPath = z.string().regex(/^\/puzzles\/[a-f0-9]{24}\/(?:level-\d+\.jpg|credits\.md)$/);
-const portraitPath = z.string().regex(/^\/api\/people\/[a-z0-9-]+\/photo$/);
+const portraitPath = z.string().regex(/^\/api\/people\/[a-z0-9-]+\/portrait$/);
 const practiceLevelPath = z.string().regex(/^\/api\/practice\/[a-f0-9]{32}\/level-\d+\.jpg$/);
 const creditsPath = z.union([publicPath, z.literal("/api/people")]);
 const levelSchema = z.object({
@@ -11,46 +11,46 @@ const levelSchema = z.object({
   height: z.number().int().positive(),
   url: z.union([publicPath, practiceLevelPath]),
 });
-const roundSchema = z.object({
+const gameFields = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   puzzle_id: z.string().regex(/^(?:[a-f0-9]{24}|practice-[a-f0-9]{16})$/),
-  attempts: z.number().int().nonnegative(),
-  max_attempts: z.number().int().positive(),
+  guesses_used: z.number().int().nonnegative(),
+  max_guesses: z.number().int().positive(),
   level: levelSchema,
   levels: z.array(levelSchema).min(1),
   guesses: z.array(z.discriminatedUnion("skipped", [
-    z.object({ attempt: z.number().int().positive(), skipped: z.literal(false), name: z.string(), correct: z.boolean() }),
-    z.object({ attempt: z.number().int().positive(), skipped: z.literal(true), correct: z.literal(false) }),
+    z.object({ number: z.number().int().positive(), skipped: z.literal(false), name: z.string(), correct: z.boolean() }),
+    z.object({ number: z.number().int().positive(), skipped: z.literal(true), correct: z.literal(false) }),
   ])),
   credits_url: creditsPath,
 });
-const dailyRound = roundSchema.extend({ mode: z.literal("daily"), practice_id: z.undefined() });
-const practiceRound = roundSchema.extend({
+const dailyGame = gameFields.extend({ mode: z.literal("daily"), practice_id: z.undefined() });
+const practiceGame = gameFields.extend({
   mode: z.literal("practice"),
   practice_id: z.string().regex(/^[a-f0-9]{32}$/),
   score: z.undefined(),
 });
 const playing = {
-  status: z.literal("playing"), original_image_url: z.undefined(), answer: z.undefined(), score: z.undefined(),
+  status: z.literal("playing"), portrait_url: z.undefined(), target_name: z.undefined(), score: z.undefined(),
 };
-const finished = { status: z.enum(["won", "lost"]), original_image_url: portraitPath, answer: z.string() };
-/** The server sends `practice_id` only for practice, and the answer and portrait only once a round is finished. */
+const finished = { status: z.enum(["won", "lost"]), portrait_url: portraitPath, target_name: z.string() };
+/** The server sends `practice_id` only for practice, and the target's name and portrait only once a game is finished. */
 export const gameSchema = z.union([
-  dailyRound.extend(playing),
-  dailyRound.extend({ ...finished, score: z.number().int().nonnegative() }),
-  practiceRound.extend(playing),
-  practiceRound.extend(finished),
+  dailyGame.extend(playing),
+  dailyGame.extend({ ...finished, score: z.number().int().nonnegative() }),
+  practiceGame.extend(playing),
+  practiceGame.extend(finished),
 ]);
 export type Game = z.infer<typeof gameSchema>;
 export type FinishedGame = Extract<Game, { status: "won" | "lost" }>;
 export const peopleSchema = z.array(z.object({ id: z.string(), name: z.string() }));
 export type Person = z.infer<typeof peopleSchema>[number];
-export const statsSchema = z.object({
+export const dailyRecordSchema = z.object({
   played: z.number().int().nonnegative(),
   won: z.number().int().nonnegative(),
   total_score: z.number().int().nonnegative(),
 });
-export type Stats = z.infer<typeof statsSchema>;
+export type DailyRecord = z.infer<typeof dailyRecordSchema>;
 export const pendingSchema = z.discriminatedUnion("mode", [
   z.object({
     mode: z.literal("daily"),
@@ -66,7 +66,7 @@ export const pendingSchema = z.discriminatedUnion("mode", [
   }),
 ]);
 export type Pending = z.infer<typeof pendingSchema>;
-export type PracticeKind = "random" | "mosaic";
+export type PracticeKind = "pixelated" | "mosaic";
 const sessionSchema = z.object({ status: z.literal("ready") });
 
 const UNAVAILABLE = "The game service is temporarily unavailable. Please try again.";
@@ -78,12 +78,12 @@ const MESSAGES_BY_CODE: Partial<Record<string, string>> = {
   unknown_person: "Choose a name from the suggestions and try again.",
   puzzle_not_found: "No puzzle is available for today yet. Please check back soon.",
   not_todays_puzzle: "A new daily puzzle has started. Refresh your progress to play it.",
-  practice_not_found: "This practice round has expired. Start a new one, or refresh to return to today's puzzle.",
+  practice_not_found: "This practice game has expired. Start a new one, or refresh to return to today's puzzle.",
   practice_unavailable: "Practice is unavailable right now. Please try again later.",
-  game_finished: "This round is already finished. Refresh your progress to see the result.",
+  game_finished: "This game is already finished. Refresh your progress to see the result.",
   already_guessed: "You have already guessed this person. Try another name.",
   request_id_reused: "This guess conflicts with your saved game. Refresh your progress before continuing.",
-  image_not_found: "A picture for this round is missing. Please try again later.",
+  image_not_found: "A picture for this game is missing. Please try again later.",
   database_unavailable: UNAVAILABLE,
 };
 
@@ -123,9 +123,9 @@ function wait(ms: number) {
 
 async function request<T>(path: string, schema: z.ZodType<T>, body?: unknown): Promise<T> {
   const isRead = body === undefined;
-  const maxAttempts = isRead ? 3 : 1;
+  const maxTries = isRead ? 3 : 1;
   let response: Response;
-  for (let attempt = 1; ; attempt++) {
+  for (let tries = 1; ; tries++) {
     try {
       response = await fetch(path, {
         credentials: "same-origin",
@@ -138,8 +138,8 @@ async function request<T>(path: string, schema: z.ZodType<T>, body?: unknown): P
       });
       break;
     } catch {
-      if (attempt === maxAttempts) throw new ApiError(0, CONNECTION_LOST);
-      await wait(500 * attempt);
+      if (tries === maxTries) throw new ApiError(0, CONNECTION_LOST);
+      await wait(500 * tries);
     }
   }
   if (!response.ok) {
@@ -165,16 +165,16 @@ export function errorMessage(error: unknown) {
 export const gameApi = {
   startSession: () => request("/api/session", sessionSchema, {}),
   people: () => request("/api/people", peopleSchema),
-  stats: () => request("/api/stats/me", statsSchema),
+  dailyRecord: () => request("/api/daily-record", dailyRecordSchema),
   daily: () => request("/api/puzzles/daily", gameSchema),
   practice: (practiceId: string) => request(`/api/practice/${practiceId}`, gameSchema),
   startPractice: (kind: PracticeKind) => request(`/api/practice/${kind}`, gameSchema, {}),
-  guess: (attempt: Pending) => request(
-    attempt.mode === "daily" ?
-      `/api/puzzles/${attempt.date}/guesses` :
-      `/api/practice/${attempt.practice_id}/guesses`,
+  guess: (pending: Pending) => request(
+    pending.mode === "daily" ?
+      `/api/puzzles/${pending.date}/guesses` :
+      `/api/practice/${pending.practice_id}/guesses`,
     gameSchema,
-    { guess: attempt.guess, request_id: attempt.request_id },
+    { guess: pending.guess, request_id: pending.request_id },
   ),
   skip: (game: Game, requestId: string) => request(
     game.mode === "daily" ? `/api/puzzles/${game.date}/skip` : `/api/practice/${game.practice_id}/skip`,

@@ -10,7 +10,7 @@ from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.catalog import person_aliases, verified_levels
+from backend.catalogue import person_aliases, verified_levels
 from backend.database import Person, Player, Puzzle
 from backend.errors import ApiError, ErrorCode
 
@@ -28,7 +28,7 @@ class AppContext:
     target_ids: list[str]
     cycle_seed: str
     cycle_start_date: date | None
-    levels: dict[str, list[dict]]  # Asset ID to the verified manifest levels of each target's puzzle.
+    levels: dict[str, list[dict]]  # Puzzle ID to the verified manifest levels of each target's puzzle.
     cycle_cache: dict[int, list[str]] = field(default_factory=dict)
 
 
@@ -49,10 +49,10 @@ def _load_targets(root: Path):
     if not targets:
         raise ValueError("targets.json must contain at least one puzzle target")
     levels = {}
-    for target_id, asset_id in targets.items():
-        private, levels[asset_id] = verified_levels(root / "puzzles", asset_id)
+    for target_id, puzzle_id in targets.items():
+        private, levels[puzzle_id] = verified_levels(root / "puzzles", puzzle_id)
         if private["target"]["id"] != target_id:
-            raise ValueError(f"Puzzle {asset_id} does not show {target_id}")
+            raise ValueError(f"Puzzle {puzzle_id} does not show {target_id}")
     return targets, levels
 
 
@@ -111,7 +111,7 @@ def portrait_path(context: AppContext, person_id):
 def portrait_url(context: AppContext, person_id):
     if person_id not in context.portraits:
         raise ApiError(404, ErrorCode.IMAGE_NOT_FOUND, "Portrait is not available")
-    return f"/api/people/{person_id}/photo"
+    return f"/api/people/{person_id}/portrait"
 
 
 def ensure_catalogue_seeded(session, context: AppContext):

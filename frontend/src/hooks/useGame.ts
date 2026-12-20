@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { ApiError, errorMessage, gameApi, type Game, type Pending, type Person, type PracticeKind, type Stats } from "../api";
-import { createAttempt, hasGuessed, isFinished, normalize } from "../game";
+import { ApiError, errorMessage, gameApi, type DailyRecord, type Game, type Pending, type Person, type PracticeKind } from "../api";
+import { createGuess, hasGuessed, isFinished, normalize } from "../game";
 import { usePendingSubmission } from "./usePendingSubmission";
 
-/** Status codes after which a saved guess can never succeed and is dropped, e.g. an expired round (404). */
+/** Status codes after which a saved guess can never succeed and is dropped, e.g. an expired practice game (404). */
 const FINAL_FAILURES = [401, 404, 409, 422];
 
-/** Loads the current round and the player's record, and plays turns against the API. */
+/** Loads the current game and the player's daily record, and plays guesses against the API. */
 export function useGame({ autoLoad }: { autoLoad: boolean }) {
   const [game, setGame] = useState<Game | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
-  const [stats, setStats] = useState<Stats | null>(null);
-  const [statsError, setStatsError] = useState("");
+  const [dailyRecord, setDailyRecord] = useState<DailyRecord | null>(null);
+  const [dailyRecordError, setDailyRecordError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -19,12 +19,12 @@ export function useGame({ autoLoad }: { autoLoad: boolean }) {
   const { pending, remember, restore, storageError } = usePendingSubmission();
   const inFlight = useRef(false);
 
-  async function reloadStats() {
+  async function reloadDailyRecord() {
     try {
-      setStats(await gameApi.stats());
-      setStatsError("");
+      setDailyRecord(await gameApi.dailyRecord());
+      setDailyRecordError("");
     } catch (failure) {
-      setStatsError(errorMessage(failure));
+      setDailyRecordError(errorMessage(failure));
     }
   }
 
@@ -44,7 +44,7 @@ export function useGame({ autoLoad }: { autoLoad: boolean }) {
         setError(errorMessage(failure));
       }
       if (restore(daily)) setNotice("A submission is awaiting confirmation. Retry it safely below.");
-      void reloadStats();
+      void reloadDailyRecord();
     } catch (failure) {
       setError(errorMessage(failure));
     } finally {
@@ -56,7 +56,7 @@ export function useGame({ autoLoad }: { autoLoad: boolean }) {
     if (autoLoad) void load();
   }, []);
 
-  /** Runs one API call that returns the new round, one at a time; returns whether it succeeded. */
+  /** Runs one API call that returns the new game state, one at a time; returns whether it succeeded. */
   async function update(action: () => Promise<Game>, onFailure?: (failure: unknown) => void) {
     if (inFlight.current) return false;
     inFlight.current = true;
@@ -66,7 +66,7 @@ export function useGame({ autoLoad }: { autoLoad: boolean }) {
     try {
       const next = await action();
       setGame(next);
-      if (next.mode === "daily" && isFinished(next)) void reloadStats();
+      if (next.mode === "daily" && isFinished(next)) void reloadDailyRecord();
       return true;
     } catch (failure) {
       onFailure?.(failure);
@@ -79,10 +79,10 @@ export function useGame({ autoLoad }: { autoLoad: boolean }) {
   }
 
   /** Saves the guess until the server answers it for good, then sends it. */
-  function send(attempt: Pending) {
-    remember(attempt);
+  function send(pending: Pending) {
+    remember(pending);
     return update(async () => {
-      const next = await gameApi.guess(attempt);
+      const next = await gameApi.guess(pending);
       remember(null);
       return next;
     }, (failure) => {
@@ -102,7 +102,7 @@ export function useGame({ autoLoad }: { autoLoad: boolean }) {
       setError("You have already guessed this person. Try another name.");
       return false;
     }
-    return send(createAttempt(game, guess));
+    return send(createGuess(game, guess));
   }
 
   /** Resends the pending guess with its original request ID. */
@@ -121,7 +121,7 @@ export function useGame({ autoLoad }: { autoLoad: boolean }) {
     await update(() => gameApi.startPractice(kind));
   }
 
-  /** Reloads the current round; an expired practice round falls back to today's puzzle. */
+  /** Reloads the current game; an expired practice game falls back to today's puzzle. */
   async function refresh() {
     if (game?.mode === "practice") {
       const practiceId = game.practice_id;
@@ -135,9 +135,9 @@ export function useGame({ autoLoad }: { autoLoad: boolean }) {
   }
 
   return {
-    game, people, stats, statsError, loading, busy, error, notice, pending, storageError,
+    game, people, dailyRecord, dailyRecordError, loading, busy, error, notice, pending, storageError,
     clearError: () => setError(""),
-    submitGuess, retryPending, skip, startPractice, refresh, reloadStats,
+    submitGuess, retryPending, skip, startPractice, refresh, reloadDailyRecord,
   };
 }
 

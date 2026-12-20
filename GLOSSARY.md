@@ -1,6 +1,6 @@
 # Pixle
 
-A daily guessing game: players name the famous person hidden in a puzzle of increasingly detailed images, using as few attempts as they can. This glossary fixes the words for playing the game and for the people and images it is built from.
+A daily guessing game: players name the famous person hidden in a puzzle of increasingly detailed images, using as few guesses as they can. This glossary fixes the words for playing the game and for the people and images it is built from.
 
 ## Language
 
@@ -8,30 +8,29 @@ A daily guessing game: players name the famous person hidden in a puzzle of incr
 
 **Puzzle**:
 An ordered series of levels, coarsest first, that all hide the same target.
-_Avoid_: Asset, asset set, mosaic set
+_Avoid_: Asset, asset set (for a puzzle; "assets" for its files is fine)
 
 **Daily puzzle**:
-The puzzle assigned to one UTC date and shared by every player. Only today's daily puzzle accepts attempts.
-_Avoid_: Daily challenge
+The puzzle assigned to one UTC date and shared by every player. Only today's daily puzzle accepts guesses.
 
-**Level**:
-One image of a puzzle, numbered from 1. Each higher level shows the target in finer detail.
-_Avoid_: Reveal level, detail level, detail, stage
+**Detail level**:
+One image of a puzzle, numbered from 1. A higher detail level shows the target in finer detail, so it is easier. "Level" is the accepted short form in code and the API.
+_Avoid_: Reveal level, "level" alone in player-facing text
 
 **Game**:
-One player's play-through of one puzzle, from the first attempt until it is won or lost.
-_Avoid_: Round, match, session
+One player's play-through of one puzzle, from the first guess until it is won or lost.
+_Avoid_: Round
 
 **Daily game**:
 A player's game of a daily puzzle. A player has at most one daily game per date.
 
 **Practice game**:
-A game of a randomly chosen puzzle that earns no score, does not count toward statistics, and is not kept permanently.
+A game of a randomly chosen puzzle that earns no score, does not count toward the daily record, and is not kept permanently.
 _Avoid_: Practice round
 
 **Cycle**:
 A shuffled order in which every target becomes the target of a daily puzzle exactly once, one per day, before a new shuffled order begins.
-_Avoid_: Rotation, schedule, shuffle
+_Avoid_: Schedule
 
 **Pixelated practice**:
 A practice game whose levels are increasingly finer pixelations of the target's portrait.
@@ -39,69 +38,64 @@ _Avoid_: Random practice, Pixle practice
 
 **Mosaic practice**:
 A practice game played on an existing mosaic puzzle.
-_Avoid_: Random mosaic
 
-### Attempts
-
-**Attempt**:
-One move in a game: either a guess or a skip. An attempt that does not win reveals the next level, if one remains.
-_Avoid_: Turn; "guess" when a skip may be meant
+### Guesses
 
 **Guess**:
-An attempt that names a person from the catalogue. Each person can be guessed at most once per game.
+One move in a game: it either names a person from the catalogue or is a skip. A guess that does not win reveals the next level, if one remains. Each person can be guessed at most once per game.
+_Avoid_: Attempt, turn
 
 **Skip**:
-An attempt that names nobody.
-_Avoid_: Pass
+A guess that names nobody.
 
-**Max attempts**:
-The number of attempts a game allows, equal to the number of levels in its puzzle.
+**Max guesses**:
+The number of guesses a game allows, equal to the number of levels in its puzzle.
+_Avoid_: Max attempts
 
 **Won**:
 Said of a game whose latest guess named the target.
 
 **Lost**:
-Said of a game that used every attempt without naming the target.
+Said of a game that used every guess without naming the target.
 
 **Finished**:
 Won or lost. The target, its portrait and the score are shown only once a game is finished.
-_Avoid_: Completed, solved, over, done
+_Avoid_: Completed
 
 ### Scoring
 
 **Score**:
-The points a finished daily game earns: 100 for the winning attempt and 100 for each attempt left unused, or zero for a loss. Practice games have no score.
-_Avoid_: Result, "points" as a name for the score
+The points a finished daily game earns: 100 for the winning guess and 100 for each guess left unused, or zero for a loss. Practice games have no score.
+_Avoid_: Result (for the points)
 
-**Statistics**:
-A player's totals over their finished daily games: games played, games won, and total score.
-_Avoid_: Stats, record
+**Daily record**:
+A player's totals over their finished daily games: games played, games won, and points earned.
+_Avoid_: Statistics, stats
 
 **Player**:
 An anonymous identity tied to one browser. It has no account, no recovery, and no identity across devices.
-_Avoid_: User, account, session
+_Avoid_: User, account, session (for the player; the session cookie is how a player is recognised)
 
 ### People
 
 **Person**:
 Someone in the catalogue, known by a stable ID and a display name.
-_Avoid_: Celebrity, people entry
 
 **Catalogue**:
 Every reviewed person who can be guessed and whose portrait can appear in a mosaic. Every target is in the catalogue, but a person in the catalogue need not be a target.
-_Avoid_: Catalog, people list, roster
+_Avoid_: Catalog
 
 **Target**:
 The person a puzzle hides.
-_Avoid_: Answer, hidden person, subject, solution
+_Avoid_: Answer, hidden person
 
 **Alias**:
 Any accepted way of naming a person in a guess: their display name, their Wikipedia title, their ID, or a hand-picked nickname. Matching ignores case, accents, punctuation and spacing.
-_Avoid_: Byname, nickname
+_Avoid_: Byname
 
 **Portrait**:
 A person's reviewed square photograph. It is the source of their mosaics and of their tiles in other mosaics, and it is shown as the original portrait once a game is finished.
-_Avoid_: Photo, original image, picture, face
+_Avoid_: Original image
 
 ### Puzzle making
 

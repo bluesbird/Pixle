@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateTable
 
 from backend.app import create_app
-from backend.catalog import ROOT, configure_puzzle, normalize_answer
+from backend.catalogue import ROOT, configure_puzzle, normalize_name
 from backend.database import Base, Game, Guess, Person, Player, Puzzle, Result, make_engine
 from backend.manage import alembic_config, migrate
 from backend.services import COOKIE, load_context
@@ -28,8 +28,8 @@ from backend.services import COOKIE, load_context
 
 DAY = date(2026, 10, 28)
 TARGETS = json.loads((ROOT / "puzzles" / "private" / "targets.json").read_text(encoding="utf-8"))["targets"]
-ASSET = TARGETS["albert-einstein"]
-SECOND_ASSET = next(asset for person_id, asset in TARGETS.items() if person_id != "albert-einstein")
+PUZZLE_ID = TARGETS["albert-einstein"]
+SECOND_PUZZLE_ID = next(puzzle_id for person_id, puzzle_id in TARGETS.items() if person_id != "albert-einstein")
 PEOPLE_COUNT = len(json.loads((ROOT / "people" / "metadata.json").read_text(encoding="utf-8"))["people"])
 
 
@@ -55,7 +55,7 @@ class ApiTests(unittest.TestCase):
             self.engine = make_engine("sqlite:///" + str(self.root / "api.db"))
             self.addCleanup(self.engine.dispose)
         Base.metadata.create_all(self.engine)
-        configure_puzzle(self.engine, DAY, ASSET)
+        configure_puzzle(self.engine, DAY, PUZZLE_ID)
         self.today = DAY
         self.app = create_app(self.engine, today=lambda: self.today, secure_cookie=False)
         self.client = TestClient(self.app)
@@ -87,23 +87,23 @@ class ApiTests(unittest.TestCase):
             json={"request_id": request_id or str(uuid4())},
         )
 
-    def available_asset_ids(self):
+    def available_puzzle_ids(self):
         private_root = ROOT / "puzzles" / "private"
-        asset_ids = set()
+        puzzle_ids = set()
         for metadata_path in private_root.glob("*.json"):
             if metadata_path.name == "targets.json":
                 continue
             payload = json.loads(metadata_path.read_text(encoding="utf-8"))
-            asset_ids.add(payload["puzzle_id"])
-        return asset_ids
+            puzzle_ids.add(payload["puzzle_id"])
+        return puzzle_ids
 
     def test_daily_initial_state_and_suggestions_do_not_identify_target(self):
         response = self.client.get("/api/puzzles/daily")
         self.assertEqual(response.status_code, 200)
         body = response.json()
         self.assertEqual(body["date"], DAY.isoformat())
-        self.assertEqual((body["attempts"], body["max_attempts"], body["level"]["level"]), (0, 5, 1))
-        self.assertNotIn("answer", body)
+        self.assertEqual((body["guesses_used"], body["max_guesses"], body["level"]["level"]), (0, 5, 1))
+        self.assertNotIn("target_name", body)
         self.assertNotIn("target_id", body)
         self.assertNotIn("score", body)
         self.assertNotIn("einstein", response.text.lower())
@@ -112,39 +112,39 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(len(people), PEOPLE_COUNT)
         self.assertTrue(all(set(person) == {"id", "name"} for person in people))
         self.assertTrue(body["credits_url"].endswith("/credits.md"))
-        self.assertEqual(self.client.get("/puzzles/private/" + ASSET + ".json").status_code, 404)
+        self.assertEqual(self.client.get("/puzzles/private/" + PUZZLE_ID + ".json").status_code, 404)
 
     def test_wrong_guess_reveals_next_level_and_reload_preserves_progress(self):
         body = self.guess("Taylor Swift").json()
         self.assertEqual(body["status"], "playing")
         self.assertEqual(body["level"]["level"], 2)
-        self.assertEqual(body["attempts"], 1)
+        self.assertEqual(body["guesses_used"], 1)
         self.assertFalse(body["guesses"][0]["correct"])
-        self.assertNotIn("answer", body)
+        self.assertNotIn("target_name", body)
         self.assertEqual(self.client.get("/api/puzzles/daily").json(), body)
 
-    def test_correct_guess_and_statistics(self):
+    def test_correct_guess_and_daily_record(self):
         self.guess("Taylor Swift")
         body = self.guess(" ALBERT--Einstein! ").json()
         self.assertEqual(body["status"], "won")
-        self.assertEqual(body["attempts"], 2)
+        self.assertEqual(body["guesses_used"], 2)
         self.assertEqual(body["score"], 400)
         self.assertEqual(body["level"]["level"], 2)
-        self.assertEqual(body["answer"], "Albert Einstein")
+        self.assertEqual(body["target_name"], "Albert Einstein")
         self.assertTrue(body["guesses"][-1]["correct"])
-        self.assertEqual(self.client.get("/api/stats/me").json(),
+        self.assertEqual(self.client.get("/api/daily-record").json(),
                          {"played": 1, "won": 1, "total_score": 400})
         self.assertEqual(self.guess("Adele").status_code, 409)
-        self.assertTrue(body["original_image_url"].startswith("/api/people/"))
+        self.assertTrue(body["portrait_url"].startswith("/api/people/"))
 
     def test_original_image_is_hidden_until_finish(self):
         initial = self.client.get("/api/puzzles/daily").json()
-        self.assertNotIn("original_image_url", initial)
+        self.assertNotIn("portrait_url", initial)
         finished = self.guess("Albert Einstein").json()
-        self.assertEqual(self.client.get(finished["original_image_url"]).status_code, 200)
+        self.assertEqual(self.client.get(finished["portrait_url"]).status_code, 200)
 
-    def test_practice_round_is_unscored_and_separate_from_daily_stats(self):
-        practice = self.client.post("/api/practice/random").json()
+    def test_practice_game_is_unscored_and_separate_from_daily_record(self):
+        practice = self.client.post("/api/practice/pixelated").json()
         self.assertEqual(practice["mode"], "practice")
         self.assertEqual(practice["status"], "playing")
         self.assertIn("practice_id", practice)
@@ -153,7 +153,7 @@ class ApiTests(unittest.TestCase):
                             for level in practice["levels"]))
         self.assertEqual(self.client.get(practice["levels"][0]["url"]).status_code, 200)
         self.assertEqual(self.client.get("/api/practice/" + practice["practice_id"]).status_code, 200)
-        self.assertNotIn("original_image_url", practice)
+        self.assertNotIn("portrait_url", practice)
         body = practice
         for person in self.client.get("/api/people").json():
             if body["status"] != "playing":
@@ -165,21 +165,21 @@ class ApiTests(unittest.TestCase):
                 break
         self.assertIn(body["status"], ("won", "lost"))
         self.assertNotIn("score", body)
-        self.assertEqual(self.client.get(body["original_image_url"]).status_code, 200)
-        self.assertEqual(self.client.get("/api/stats/me").json(),
+        self.assertEqual(self.client.get(body["portrait_url"]).status_code, 200)
+        self.assertEqual(self.client.get("/api/daily-record").json(),
                          {"played": 0, "won": 0, "total_score": 0})
 
     def test_mosaic_practice_uses_available_puzzle_levels(self):
         tomorrow = DAY + timedelta(days=1)
-        configure_puzzle(self.engine, tomorrow, SECOND_ASSET)
+        configure_puzzle(self.engine, tomorrow, SECOND_PUZZLE_ID)
         practice = self.client.post("/api/practice/mosaic").json()
         self.assertEqual(practice["mode"], "practice")
         self.assertEqual(practice["status"], "playing")
         self.assertIn("practice_id", practice)
-        asset = practice["puzzle_id"]
-        self.assertIn(asset, self.available_asset_ids())
-        self.assertTrue(practice["level"]["url"].startswith("/puzzles/" + asset + "/level-"))
-        self.assertEqual(practice["credits_url"], f"/puzzles/{asset}/credits.md")
+        puzzle_id = practice["puzzle_id"]
+        self.assertIn(puzzle_id, self.available_puzzle_ids())
+        self.assertTrue(practice["level"]["url"].startswith("/puzzles/" + puzzle_id + "/level-"))
+        self.assertEqual(practice["credits_url"], f"/puzzles/{puzzle_id}/credits.md")
 
     def test_mosaic_practice_works_without_configured_daily_entries(self):
         with Session(self.engine) as session, session.begin():
@@ -187,7 +187,7 @@ class ApiTests(unittest.TestCase):
         practice = self.client.post("/api/practice/mosaic").json()
         self.assertEqual(practice["mode"], "practice")
         self.assertEqual(practice["status"], "playing")
-        self.assertIn(practice["puzzle_id"], self.available_asset_ids())
+        self.assertIn(practice["puzzle_id"], self.available_puzzle_ids())
         self.assertTrue(practice["level"]["url"].startswith("/puzzles/" + practice["puzzle_id"] + "/level-"))
 
     def test_mosaic_practice_needs_a_catalogue(self):
@@ -196,37 +196,37 @@ class ApiTests(unittest.TestCase):
             session.execute(delete(Person))
         self.assertError(self.client.post("/api/practice/mosaic"), 404, "practice_unavailable")
 
-    def test_practice_round_expires_a_day_after_its_last_move(self):
+    def test_practice_game_expires_a_day_after_its_last_guess(self):
         now = [1000.0]
         day = 24 * 60 * 60
         with patch("backend.practice.monotonic", lambda: now[0]):
             practice_id = self.client.post("/api/practice/mosaic").json()["practice_id"]
             now[0] += day - 1
             skipped = self.client.post(f"/api/practice/{practice_id}/skip", json={"request_id": str(uuid4())})
-            self.assertEqual(skipped.json()["attempts"], 1)
+            self.assertEqual(skipped.json()["guesses_used"], 1)
             now[0] += day - 1
-            self.assertEqual(self.client.get(f"/api/practice/{practice_id}").json()["attempts"], 1)
+            self.assertEqual(self.client.get(f"/api/practice/{practice_id}").json()["guesses_used"], 1)
             now[0] += 1
             self.assertError(self.client.get(f"/api/practice/{practice_id}"), 404, "practice_not_found")
 
-    def test_each_player_keeps_their_twenty_most_recent_practice_rounds(self):
+    def test_each_player_keeps_their_twenty_most_recent_practice_games(self):
         with TestClient(self.app) as other:
             self.assertEqual(other.post("/api/session").status_code, 201)
             others_round = other.post("/api/practice/mosaic").json()["practice_id"]
-            rounds = [self.client.post("/api/practice/mosaic").json()["practice_id"] for _ in range(21)]
-            self.assertError(self.client.get(f"/api/practice/{rounds[0]}"), 404, "practice_not_found")
-            for practice_id in rounds[1:]:
+            games = [self.client.post("/api/practice/mosaic").json()["practice_id"] for _ in range(21)]
+            self.assertError(self.client.get(f"/api/practice/{games[0]}"), 404, "practice_not_found")
+            for practice_id in games[1:]:
                 self.assertEqual(self.client.get(f"/api/practice/{practice_id}").status_code, 200)
             self.assertEqual(other.get(f"/api/practice/{others_round}").status_code, 200)
 
     def test_skip_advances_level_without_name_guess(self):
         body = self.skip().json()
         self.assertEqual(body["status"], "playing")
-        self.assertEqual(body["attempts"], 1)
+        self.assertEqual(body["guesses_used"], 1)
         self.assertEqual(body["level"]["level"], 2)
-        self.assertEqual(body["guesses"][-1], {"attempt": 1, "skipped": True, "correct": False})
+        self.assertEqual(body["guesses"][-1], {"number": 1, "skipped": True, "correct": False})
         self.assertEqual(self.client.get("/api/puzzles/daily").json()["guesses"][-1],
-                         {"attempt": 1, "skipped": True, "correct": False})
+                         {"number": 1, "skipped": True, "correct": False})
         replay_id = str(uuid4())
         first = self.skip(replay_id).json()
         second = self.skip(replay_id).json()
@@ -248,41 +248,41 @@ class ApiTests(unittest.TestCase):
         skipped = str(uuid4())
         self.skip(skipped)
         self.assertError(self.guess("Beyonce", skipped), 409, "request_id_reused")
-        self.assertEqual(self.client.get("/api/puzzles/daily").json()["attempts"], 2)
+        self.assertEqual(self.client.get("/api/puzzles/daily").json()["guesses_used"], 2)
 
     def test_five_skips_lose_the_daily_game(self):
         for _ in range(5):
             body = self.skip().json()
-        self.assertEqual((body["status"], body["score"], body["attempts"]), ("lost", 0, 5))
+        self.assertEqual((body["status"], body["score"], body["guesses_used"]), ("lost", 0, 5))
         self.assertEqual([guess["skipped"] for guess in body["guesses"]], [True] * 5)
-        self.assertEqual(body["answer"], "Albert Einstein")
-        self.assertEqual(self.client.get("/api/stats/me").json(),
+        self.assertEqual(body["target_name"], "Albert Einstein")
+        self.assertEqual(self.client.get("/api/daily-record").json(),
                          {"played": 1, "won": 0, "total_score": 0})
 
     def test_practice_skip_advances_without_scoring(self):
-        practice = self.client.post("/api/practice/random").json()
+        practice = self.client.post("/api/practice/pixelated").json()
         body = self.practice_skip(practice["practice_id"]).json()
         self.assertEqual(body["status"], "playing")
-        self.assertEqual(body["attempts"], 1)
-        self.assertEqual(body["guesses"][-1], {"attempt": 1, "skipped": True, "correct": False})
+        self.assertEqual(body["guesses_used"], 1)
+        self.assertEqual(body["guesses"][-1], {"number": 1, "skipped": True, "correct": False})
         for _ in range(4):
             body = self.practice_skip(practice["practice_id"]).json()
         self.assertEqual(body["status"], "lost")
         self.assertNotIn("score", body)
 
-    def test_practice_replays_return_the_recorded_turn(self):
-        practice_id = self.client.post("/api/practice/random").json()["practice_id"]
+    def test_practice_replays_return_the_recorded_guess(self):
+        practice_id = self.client.post("/api/practice/pixelated").json()["practice_id"]
         skip_id, guess_id = str(uuid4()), str(uuid4())
         skipped = self.practice_skip(practice_id, skip_id).json()
         self.assertEqual(self.practice_skip(practice_id, skip_id).json(), skipped)
         self.assertError(self.practice_guess(practice_id, "Adele", skip_id), 409, "request_id_reused")
         guessed = self.practice_guess(practice_id, "Adele", guess_id).json()
-        self.assertEqual(guessed["attempts"], 2)
+        self.assertEqual(guessed["guesses_used"], 2)
         self.assertEqual(self.practice_guess(practice_id, "Adele", guess_id).json(), guessed)
         self.assertError(self.practice_guess(practice_id, "Beyonce", guess_id), 409, "request_id_reused")
         self.assertError(self.practice_skip(practice_id, guess_id), 409, "request_id_reused")
         self.assertError(self.practice_guess(practice_id, "Adele"), 409, "already_guessed")
-        self.assertEqual(self.client.get(f"/api/practice/{practice_id}").json()["attempts"], 2)
+        self.assertEqual(self.client.get(f"/api/practice/{practice_id}").json()["guesses_used"], 2)
 
     def test_practice_skip_works_with_only_the_target_in_the_catalogue(self):
         target = "albert-einstein"
@@ -292,7 +292,7 @@ class ApiTests(unittest.TestCase):
         practice = self.client.post("/api/practice/mosaic").json()
         response = self.practice_skip(practice["practice_id"])
         self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json()["attempts"], 1)
+        self.assertEqual(response.json()["guesses_used"], 1)
 
     def test_first_and_last_guess_scoring(self):
         self.assertEqual(self.guess("albert-einstein").json()["score"], 500)
@@ -301,7 +301,7 @@ class ApiTests(unittest.TestCase):
             for name in ["Adele", "Beyonce", "Rihanna", "Taylor Swift"]:
                 self.assertEqual(self.guess(name, client=other).status_code, 200)
             body = self.guess("Albert Einstein", client=other).json()
-            self.assertEqual((body["status"], body["score"], body["attempts"]), ("won", 100, 5))
+            self.assertEqual((body["status"], body["score"], body["guesses_used"]), ("won", 100, 5))
 
     def test_loss_persists_one_zero_score_result(self):
         for name in ["Adele", "Beyonce", "Rihanna", "Taylor Swift", "Drake"]:
@@ -309,9 +309,9 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200, response.text)
         body = response.json()
         self.assertEqual((body["status"], body["score"], body["level"]["level"]), ("lost", 0, 5))
-        self.assertEqual(body["answer"], "Albert Einstein")
+        self.assertEqual(body["target_name"], "Albert Einstein")
         self.assertEqual(self.guess("Albert Einstein").status_code, 409)
-        self.assertEqual(self.client.get("/api/stats/me").json(),
+        self.assertEqual(self.client.get("/api/daily-record").json(),
                          {"played": 1, "won": 0, "total_score": 0})
 
     def test_idempotent_submission_and_conflicting_replay(self):
@@ -323,10 +323,10 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(session.scalar(select(func.count(Result.game_id))), 1)
             self.assertEqual(session.scalar(select(func.count(Guess.id))), 1)
 
-    def test_duplicate_person_does_not_consume_attempt(self):
+    def test_duplicate_person_does_not_use_a_guess(self):
         self.guess("Beyonce")
         self.assertEqual(self.guess("BEYONCE").status_code, 409)
-        self.assertEqual(self.client.get("/api/puzzles/daily").json()["attempts"], 1)
+        self.assertEqual(self.client.get("/api/puzzles/daily").json()["guesses_used"], 1)
 
     def assertError(self, response, status, code):
         self.assertEqual((response.status_code, response.json().get("code")), (status, code), response.text)
@@ -339,7 +339,7 @@ class ApiTests(unittest.TestCase):
         self.assertError(self.guess("not-a-person"), 422, "unknown_person")
         self.assertError(self.client.get("/api/practice/" + "0" * 32), 404, "practice_not_found")
         self.assertError(self.client.get(f"/api/puzzles/{DAY + timedelta(days=1)}"), 404, "puzzle_not_found")
-        self.assertError(self.client.get("/api/people/nobody/photo"), 404, "image_not_found")
+        self.assertError(self.client.get("/api/people/nobody/portrait"), 404, "image_not_found")
         request_id = str(uuid4())
         self.guess("Adele", request_id)
         self.assertError(self.guess("Beyonce", request_id), 409, "request_id_reused")
@@ -350,7 +350,7 @@ class ApiTests(unittest.TestCase):
         self.assertError(self.client.post(f"/api/puzzles/{DAY}/skip", json={"request_id": str(uuid4())}),
                          409, "not_todays_puzzle")
 
-    def test_invalid_inputs_cannot_submit_score_or_consume_attempt(self):
+    def test_invalid_inputs_cannot_submit_score_or_use_a_guess(self):
         cases = [
             {"guess": "", "request_id": str(uuid4())},
             {"guess": "!!!", "request_id": str(uuid4())},
@@ -365,13 +365,13 @@ class ApiTests(unittest.TestCase):
             with self.subTest(body=body):
                 response = self.client.post(f"/api/puzzles/{DAY}/guesses", json=body)
                 self.assertEqual(response.status_code, 422, response.text)
-        self.assertEqual(self.client.get("/api/puzzles/daily").json()["attempts"], 0)
-        self.assertEqual(self.client.get("/api/stats/me").json()["played"], 0)
+        self.assertEqual(self.client.get("/api/puzzles/daily").json()["guesses_used"], 0)
+        self.assertEqual(self.client.get("/api/daily-record").json()["played"], 0)
         self.assertEqual(self.client.get("/api/puzzles/not-a-date").status_code, 422)
 
     def test_date_selection_no_future_leak_and_expired_submissions(self):
         tomorrow = DAY + timedelta(days=1)
-        configure_puzzle(self.engine, tomorrow, ASSET)
+        configure_puzzle(self.engine, tomorrow, PUZZLE_ID)
         self.assertEqual(self.client.get(f"/api/puzzles/{tomorrow}").status_code, 404)
         self.assertEqual(self.client.get(f"/api/puzzles/{DAY - timedelta(days=1)}").status_code, 404)
         self.today = tomorrow
@@ -423,13 +423,13 @@ class ApiTests(unittest.TestCase):
         self.guess("Adele")
         with TestClient(self.app) as other:
             self.assertEqual(other.get("/api/puzzles/daily").status_code, 401)
-            self.assertEqual(other.get("/api/stats/me").status_code, 401)
+            self.assertEqual(other.get("/api/daily-record").status_code, 401)
             self.assertEqual(self.guess("Adele", client=other).status_code, 401)
             response = other.post("/api/session")
             self.assertIn("HttpOnly", response.headers["set-cookie"])
             self.assertIn("SameSite=lax", response.headers["set-cookie"])
             self.assertNotIn("token", response.text)
-            self.assertEqual(other.get("/api/puzzles/daily").json()["attempts"], 0)
+            self.assertEqual(other.get("/api/puzzles/daily").json()["guesses_used"], 0)
         token = self.client.cookies.get(COOKIE)
         self.assertEqual(self.client.post("/api/session").status_code, 201)
         self.assertEqual(self.client.cookies.get(COOKIE), token)
@@ -445,21 +445,21 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(client.get("/api/puzzles/daily").status_code, 200)
 
     def test_catalogue_import_idempotency_and_conflict(self):
-        configure_puzzle(self.engine, DAY, ASSET)
+        configure_puzzle(self.engine, DAY, PUZZLE_ID)
         with Session(self.engine) as session, session.begin():
             session.get(Puzzle, DAY).asset_id = "0" * 24
         with self.assertRaisesRegex(ValueError, "already assigned"):
-            configure_puzzle(self.engine, DAY, ASSET)
+            configure_puzzle(self.engine, DAY, PUZZLE_ID)
         with self.assertRaisesRegex(ValueError, "24 lowercase"):
             configure_puzzle(self.engine, DAY, "../private")
 
-    def test_import_rejects_tampered_asset(self):
+    def test_import_rejects_tampered_puzzle(self):
         copy = self.root / "puzzles"
         shutil.copytree(ROOT / "puzzles", copy)
-        path = copy / "public" / ASSET / "level-01.jpg"
+        path = copy / "public" / PUZZLE_ID / "level-01.jpg"
         path.write_bytes(b"tampered")
         with self.assertRaisesRegex(ValueError, "hash mismatch"):
-            configure_puzzle(self.engine, DAY + timedelta(days=1), ASSET, puzzle_root=copy)
+            configure_puzzle(self.engine, DAY + timedelta(days=1), PUZZLE_ID, puzzle_root=copy)
 
     def test_postgresql_schema_compiles(self):
         for table in Base.metadata.sorted_tables:
@@ -478,7 +478,7 @@ class ApiTests(unittest.TestCase):
         with ThreadPoolExecutor(max_workers=2) as pool:
             responses = list(pool.map(submit, ["Adele", "Rihanna"]))
         self.assertEqual([response.status_code for response in responses], [200, 200])
-        self.assertEqual(self.client.get("/api/puzzles/daily").json()["attempts"], 2)
+        self.assertEqual(self.client.get("/api/puzzles/daily").json()["guesses_used"], 2)
         with Session(self.engine) as session:
             self.assertEqual(session.scalar(select(func.count(Game.id))), 1)
 
@@ -534,20 +534,20 @@ class StartupVerificationTests(unittest.TestCase):
         (root / "people").mkdir()
         shutil.copy(ROOT / "people" / "metadata.json", root / "people" / "metadata.json")
         (root / "puzzles" / "private").mkdir(parents=True)
-        shutil.copy(ROOT / "puzzles" / "private" / f"{ASSET}.json", root / "puzzles" / "private")
-        shutil.copytree(ROOT / "puzzles" / "public" / ASSET, root / "puzzles" / "public" / ASSET)
+        shutil.copy(ROOT / "puzzles" / "private" / f"{PUZZLE_ID}.json", root / "puzzles" / "private")
+        shutil.copytree(ROOT / "puzzles" / "public" / PUZZLE_ID, root / "puzzles" / "public" / PUZZLE_ID)
         (root / "puzzles" / "private" / "targets.json").write_text(
-            json.dumps({"schema_version": 1, "targets": {target_id: ASSET}}), encoding="utf-8")
+            json.dumps({"schema_version": 1, "targets": {target_id: PUZZLE_ID}}), encoding="utf-8")
         return root
 
     def test_startup_loads_the_verified_levels_of_each_target(self):
         context = load_context(self.root_with_one_target(), lambda: DAY, False)
-        manifest = json.loads((ROOT / "puzzles" / "public" / ASSET / "manifest.json").read_text(encoding="utf-8"))
-        self.assertEqual(context.levels, {ASSET: manifest["levels"]})
+        manifest = json.loads((ROOT / "puzzles" / "public" / PUZZLE_ID / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(context.levels, {PUZZLE_ID: manifest["levels"]})
 
     def test_startup_refuses_a_changed_puzzle_file(self):
         root = self.root_with_one_target()
-        (root / "puzzles" / "public" / ASSET / "level-01.jpg").write_bytes(b"not the generated image")
+        (root / "puzzles" / "public" / PUZZLE_ID / "level-01.jpg").write_bytes(b"not the generated image")
         with self.assertRaisesRegex(ValueError, "hash mismatch"):
             load_context(root, lambda: DAY, False)
 
@@ -587,7 +587,7 @@ class SkipMigrationTests(unittest.TestCase):
         with engine.begin() as connection:
             config.attributes["connection"] = connection
             command.upgrade(config, "20261031_0001")
-        configure_puzzle(engine, DAY, ASSET)
+        configure_puzzle(engine, DAY, PUZZLE_ID)
         token = "t" * 43
         legacy_skip_id = "s" + str(uuid4())[1:]
         with Session(engine) as session, session.begin():
@@ -610,14 +610,14 @@ class SkipMigrationTests(unittest.TestCase):
             response = client.post(f"/api/puzzles/{DAY}/guesses",
                                    json={"guess": "Beyonce", "request_id": str(uuid4())})
             self.assertEqual(response.status_code, 200, response.text)
-            self.assertEqual(response.json()["attempts"], 3)
+            self.assertEqual(response.json()["guesses_used"], 3)
 
 
 class NormalizationTests(unittest.TestCase):
     def test_accents_punctuation_spacing_and_case(self):
-        self.assertEqual(normalize_answer(" Beyoncé "), normalize_answer("BEYONCE"))
-        self.assertEqual(normalize_answer("J. K. Rowling"), normalize_answer("jk-rowling"))
-        self.assertNotEqual(normalize_answer("Albert Einstein"), normalize_answer("Albert E"))
+        self.assertEqual(normalize_name(" Beyoncé "), normalize_name("BEYONCE"))
+        self.assertEqual(normalize_name("J. K. Rowling"), normalize_name("jk-rowling"))
+        self.assertNotEqual(normalize_name("Albert Einstein"), normalize_name("Albert E"))
 
 
 if __name__ == "__main__":

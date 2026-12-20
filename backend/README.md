@@ -1,11 +1,11 @@
 # Pixle API
 
 FastAPI with SQLAlchemy and PostgreSQL. All gameplay state is server-side; there
-is no endpoint accepting a claimed score, attempt count, win, or arbitrary result.
-Daily games persist in PostgreSQL; practice rounds are held in memory and lost
-on API restart. A practice round also expires 24 hours after its last guess or
+is no endpoint accepting a claimed score, guess count, win, or arbitrary outcome.
+Daily games persist in PostgreSQL; practice games are held in memory and lost
+on API restart. A practice game also expires 24 hours after its last guess or
 skip, and each player keeps at most 20; starting another drops their least
-recently active round. Completing a daily game records exactly one result.
+recently active game. Finishing a daily game records exactly one score.
 For production container deployment and backup/restore procedures, see
 [`DEPLOYMENT.md`](../DEPLOYMENT.md).
 
@@ -38,7 +38,7 @@ existing catalogue identities is rejected.
 `migrate` runs Alembic: it applies every pending migration, so it creates an
 empty database and updates a versioned one. A Pixle schema without
 `alembic_version` is not supported: `migrate` stops with "table already exists".
-PostgreSQL rolls the attempt back; SQLite keeps an empty `alembic_version` table.
+PostgreSQL rolls the migration back; SQLite keeps an empty `alembic_version` table.
 
 Management commands:
 
@@ -54,7 +54,7 @@ ordered levels in PostgreSQL. At startup, the API reads catalogue metadata and
 its private record the same way. It refuses to start on a mismatch, so automatic
 assignment only ever uses verified levels.
 Original portraits are used for pixelated practice and served through
-`/api/people/{person_id}/photo`; that route is public. The source directories
+`/api/people/{person_id}/portrait`; that route is public. The source directories
 are not mounted as static files.
 
 ## Routes and gameplay contract
@@ -64,20 +64,20 @@ are not mounted as static files.
 | `GET /api/health` | Database connectivity |
 | `POST /api/session` | Create or reuse an anonymous session |
 | `GET /api/people` | Full catalogue of `{id, name}` suggestions, no target flags |
-| `GET /api/people/{person_id}/photo` | Public original portrait by person ID |
+| `GET /api/people/{person_id}/portrait` | Public original portrait by person ID |
 | `GET /api/puzzles/daily` | Today's puzzle and this player's persisted progress |
 | `GET /api/puzzles/YYYY-MM-DD` | Available puzzle and this player's progress |
 | `POST /api/puzzles/YYYY-MM-DD/guesses` | Validate a guess and advance the game |
-| `POST /api/puzzles/YYYY-MM-DD/skip` | Consume one attempt and reveal the next level |
-| `POST /api/practice/random` | Start an unscored pixelated portrait round |
-| `POST /api/practice/mosaic` | Start an unscored random practice round using available pre-generated mosaic levels |
+| `POST /api/puzzles/YYYY-MM-DD/skip` | Use up one guess and reveal the next level |
+| `POST /api/practice/pixelated` | Start an unscored pixelated practice game |
+| `POST /api/practice/mosaic` | Start an unscored mosaic practice game on a random pre-generated puzzle |
 | `GET /api/practice/{practice_id}` | Retrieve the current practice game state |
 | `POST /api/practice/{practice_id}/guesses` | Submit a practice guess |
 | `POST /api/practice/{practice_id}/skip` | Skip to the next practice level |
 | `GET /api/practice/{practice_id}/level-{n}.jpg` | Authenticated practice mosaic image |
-| `GET /api/stats/me` | Completed games, wins, total score for this session |
+| `GET /api/daily-record` | This player's daily record: finished games, wins, total score |
 
-Puzzle, guess, and stats routes require the session cookie. Session creation
+Puzzle, guess, and daily record routes require the session cookie. Session creation
 sets an opaque, HttpOnly, SameSite=Lax cookie scoped to `/api`, retained for one
 year. Only its SHA-256 hash is stored; no IP address is used as an identifier.
 Keep the cookie between requests and reloads. Clearing it loses access to that
@@ -105,27 +105,27 @@ Example request body (use a new UUID for every distinct guess):
 Use the suggested name or ID. Matching ignores case, accents, punctuation, and
 spacing, and also accepts the catalogue's Wikipedia title. No fuzzy matching or
 ambiguous surname matching is performed. Unknown names return 422 and do not
-consume attempts. Repeating a person with a different UUID returns 409. Replaying
+use up a guess. Repeating a person with a different UUID returns 409. Replaying
 the same UUID and person is idempotent and returns current progress; reusing the
 UUID for a different person returns 409. Extra request fields are rejected.
 
 Each incorrect guess advances one level. The skip endpoints also advance exactly
-one level without requiring a typed name, and record that turn as `Skipped`.
-There is one attempt per level (five for the sample). A correct guess earns
-`(max_attempts - attempts + 1) * 100`;
-exhausting attempts earns zero. The server derives every value. Results are
-created atomically with the terminal guess. Further guesses return 409.
-The answer and score appear only after this player's game is finished.
+one level without requiring a typed name, and record that guess as `Skipped`.
+There is one guess per level (five for the sample). A correct guess earns
+`(max_guesses - guesses_used + 1) * 100`;
+using every guess without naming the target earns zero. The server derives every
+value. The score is saved atomically with the final guess. Further guesses return 409.
+The target and score appear only after this player's game is finished.
 Responses are not cacheable. Database errors are logged and return 503.
 
 Error responses carry a human-readable `detail` and a stable `code`, for example
 `{"detail": "Practice game not found", "code": "practice_not_found"}`. Clients
 should choose their messages by `code`; the codes are listed in `backend/errors.py`.
 
-Practice mode is unscored and does not update `/api/stats/me`. Random practice
+Practice games are unscored and do not update `/api/daily-record`. Pixelated practice
 creates five authenticated pixelated images generated from the selected portrait
 at progressively finer block sizes. Mosaic practice reuses pre-generated
-`/puzzles/.../level-*.jpg` assets chosen at random from the local puzzle set.
+`/puzzles/.../level-*.jpg` puzzles chosen at random from the local puzzle set.
 
 PostgreSQL row locks on the player serialize concurrent guesses, including the
 first guess, and uniqueness constraints enforce one game per player/date, one
@@ -143,7 +143,7 @@ python -m unittest discover -s backend\tests -v
 
 Without a database setting, tests explicitly use temporary SQLite databases.
 They exercise the HTTP gameplay path, catalogue import, PostgreSQL DDL compilation,
-answer matching, scoring, dates, session isolation, persistence, invalid input,
+guess matching, scoring, dates, player isolation, persistence, invalid input,
 replays, and duplicate results. SQLite does not implement PostgreSQL row locks.
 To run the same suite including concurrency against a dedicated PostgreSQL database:
 

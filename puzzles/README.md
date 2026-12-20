@@ -14,14 +14,14 @@ per side, ordered from coarse to fine. Optional `--size`, `--grids`, and
 `--output` arguments change these settings; each grid must divide the output size.
 No downloads or manual image editing occur during generation.
 
-The Einstein example is `public\bbde88819742bd384112a358`, with its answer
+The Einstein example is `public\bbde88819742bd384112a358`, with its target
 and provenance in the matching private JSON file. Daily puzzles are assigned
 automatically by the API from `private\targets.json`.
 
 `bbde88819742bd384112a358` is intentionally **not** a person name. Puzzle IDs are
 opaque content-version hashes (first 24 hex chars of SHA-256), derived from the
 algorithm version, target ID, all portrait hashes/credits, output size/grids, and
-processing dependency versions. This avoids leaking the answer in public URLs and
+processing dependency versions. This avoids leaking the target in public URLs and
 ensures reproducible versioning.
 
 ## Generate every puzzle
@@ -54,7 +54,7 @@ and refuses to start on a mismatch.
 ## Output boundary
 
 - `public\<puzzle-id>\`: level images, a public `manifest.json`, and `credits.md`.
-- `private\<puzzle-id>.json`: answer, input hashes, processing versions, and tile
+- `private\<puzzle-id>.json`: target, input hashes, processing versions, and tile
   assignments for auditing and future server-side puzzle configuration.
 
 **Serve only `public`, never this whole directory or the repository.** The private
@@ -62,8 +62,8 @@ files and the original `people` dataset are not browser assets. A public source
 repository still reveals private files to repository readers; this separation
 prevents accidental browser delivery, not discovery by someone inspecting source.
 Public manifests use opaque content-version IDs and numbered filenames, without
-target names, source paths, answers, or tile assignments. Credits list the entire
-portrait dataset in stable order so credit selection does not identify the answer.
+target names, source paths, or tile assignments. Credits list the entire
+portrait dataset in stable order so credit selection does not identify the target.
 Keep credits accessible in the game UI and alongside redistributed assets.
 Individual portrait licenses, including share-alike requirements, still apply.
 
@@ -80,6 +80,6 @@ recognizability for every possible target; review each puzzle before publication
 The version ID covers the algorithm, target, all portrait hashes and credits,
 size, grids, Pillow version, and NumPy version. Identical inputs in the same
 processing environment produce byte-identical assets and manifests. Different
-settings or dependency versions create a new asset directory. Existing versioned
+settings or dependency versions create a new puzzle directory. Existing versioned
 files are never silently overwritten with different bytes. Portrait hashes and
 dataset visual/license approval are checked before generation.

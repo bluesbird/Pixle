@@ -18,10 +18,10 @@ export function HowToModal({ onClose }: { onClose: () => void }) {
     <section className="howto-modal" role="dialog" aria-modal="true" aria-labelledby="howto-title" onClick={(event) => event.stopPropagation()}>
       <h2 id="howto-title">How to play</h2>
       <p>Guess the famous person. Wrong guesses reveal more detail, and fewer guesses give more points.</p>
-      <div className="howto-example" aria-label="Reveal example levels">
+      <div className="howto-example" aria-label="Example detail levels">
         {EXAMPLE_LEVELS.map((level) => <figure key={level}>
-          <img src={`/puzzles/${EXAMPLE_PUZZLE_ID}/level-${level.toString().padStart(2, "0")}.jpg`} alt={`Einstein example level ${level}`} loading="lazy" />
-          <figcaption>Level {level}</figcaption>
+          <img src={`/puzzles/${EXAMPLE_PUZZLE_ID}/level-${level.toString().padStart(2, "0")}.jpg`} alt={`Einstein example, detail level ${level}`} loading="lazy" />
+          <figcaption>Detail {level}</figcaption>
         </figure>)}
       </div>
       <p className="howto-tip">Tip: Step back and see the bigger picture!</p>

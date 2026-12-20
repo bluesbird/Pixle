@@ -1,4 +1,4 @@
-"""Turn rules shared by the daily puzzle and practice rounds."""
+"""Guess rules shared by daily and practice games."""
 
 from backend.schemas import LevelOutput
 
@@ -14,12 +14,12 @@ def level_outputs(puzzle_id, levels):
     ]
 
 
-def visible_level(levels, attempts, status):
-    index = attempts if status == "playing" else max(0, attempts - 1)
+def visible_level(levels, guesses_used, status):
+    index = guesses_used if status == "playing" else max(0, guesses_used - 1)
     return levels[min(index, len(levels) - 1)]
 
 
-def finish_status(attempts, max_attempts, correct):
+def finish_status(guesses_used, max_guesses, correct):
     if correct:
         return "won"
-    return "lost" if attempts >= max_attempts else "playing"
+    return "lost" if guesses_used >= max_guesses else "playing"

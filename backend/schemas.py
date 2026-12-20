@@ -3,7 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from backend.catalog import normalize_answer
+from backend.catalogue import normalize_name
 
 
 class GuessInput(BaseModel):
@@ -15,7 +15,7 @@ class GuessInput(BaseModel):
     @field_validator("guess")
     @classmethod
     def meaningful_guess(cls, value):
-        if not normalize_answer(value):
+        if not normalize_name(value):
             raise ValueError("Guess must contain a person's name")
         return value
 
@@ -39,7 +39,7 @@ class LevelOutput(BaseModel):
 
 
 class GuessOutput(BaseModel):
-    attempt: int
+    number: int
     skipped: bool
     name: str | None = None  # The guessed person's name; absent for a skip.
     correct: bool
@@ -50,19 +50,19 @@ class GameOutput(BaseModel):
     puzzle_id: str
     mode: str
     status: str
-    attempts: int
-    max_attempts: int
+    guesses_used: int
+    max_guesses: int
     level: LevelOutput
     levels: list[LevelOutput]
     guesses: list[GuessOutput]
     credits_url: str
     practice_id: str | None = None
-    original_image_url: str | None = None
+    portrait_url: str | None = None
     score: int | None = None
-    answer: str | None = None
+    target_name: str | None = None
 
 
-class StatisticsOutput(BaseModel):
+class DailyRecordOutput(BaseModel):
     played: int
     won: int
     total_score: int

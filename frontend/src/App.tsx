@@ -6,7 +6,7 @@ import { HowToModal, markHowToSeen } from "./components/HowToModal";
 import { MosaicCard } from "./components/MosaicCard";
 import { PlayPanel } from "./components/PlayPanel";
 import { PracticeMenu } from "./components/PracticeMenu";
-import { isFinished, practiceKind, roundKey, type Preview } from "./game";
+import { gameKey, isFinished, practiceKind, type Preview } from "./game";
 import { useGame } from "./hooks/useGame";
 import { useSyncedHeight } from "./hooks/useSyncedHeight";
 import { useTheme } from "./hooks/useTheme";
@@ -17,15 +17,15 @@ export function App() {
   const theme = useTheme();
   const play = useGame({ autoLoad: !isAboutPage });
   const { game } = play;
-  const [picked, setPicked] = useState<{ round: string; preview: Preview } | null>(null);
+  const [picked, setPicked] = useState<{ key: string; preview: Preview } | null>(null);
   const [showHowTo, setShowHowTo] = useState(false);
   const mosaicCard = useRef<HTMLElement>(null);
   const panelMinHeight = useSyncedHeight(mosaicCard);
   const activePractice = practiceKind(game);
-  const round = game ? roundKey(game) : "";
-  // While playing, show the current level; once finished, the player's pick for this round or the original portrait.
+  const key = game ? gameKey(game) : "";
+  // While playing, show the current level; once finished, the player's pick for this game or the original portrait.
   const preview: Preview = !game ? 1 : !isFinished(game) ? game.level.level :
-    picked?.round === round ? picked.preview : "original";
+    picked?.key === key ? picked.preview : "original";
 
   useEffect(() => {
     if (markHowToSeen()) setShowHowTo(true);
@@ -58,7 +58,7 @@ export function App() {
 
       <div className="game-layout">
         <MosaicCard ref={mosaicCard} game={game} loading={play.loading} preview={preview} />
-        <PlayPanel play={play} preview={preview} onPreview={(preview) => setPicked({ round, preview })}
+        <PlayPanel play={play} preview={preview} onPreview={(preview) => setPicked({ key, preview })}
           storageError={play.storageError || theme.storageError}
           minHeight={panelMinHeight} autoFocusGuess={!showHowTo} />
       </div>

@@ -8,9 +8,9 @@ type Props = {
   pending: Pending | null;
   disabled: boolean;
   busy: boolean;
-  /** Focus the input when the round changes; off while a dialog is open. */
+  /** Focus the input when the game changes; off while a dialog is open. */
   autoFocus: boolean;
-  /** Resolve to true when the server accepted the turn. */
+  /** Resolve to true when the server accepted the guess. */
   onGuess: (name: string) => Promise<boolean>;
   onRetry: () => Promise<boolean>;
   onSkip: () => Promise<boolean>;
@@ -45,7 +45,7 @@ export function GuessForm({ game, people, pending, disabled, busy, autoFocus, on
 
   useEffect(() => {
     if (autoFocus) requestAnimationFrame(focusInput);
-  }, [game.puzzle_id, game.practice_id, game.attempts, autoFocus]);
+  }, [game.puzzle_id, game.practice_id, game.guesses_used, autoFocus]);
 
   function choose(person: Person) {
     setQuery(person.name);
@@ -53,9 +53,9 @@ export function GuessForm({ game, people, pending, disabled, busy, autoFocus, on
     setActive(-1);
   }
 
-  async function play(turn: () => Promise<boolean>) {
+  async function play(submit: () => Promise<boolean>) {
     setOpen(false);
-    if (await turn()) setQuery("");
+    if (await submit()) setQuery("");
     focusInput();
   }
 
@@ -133,7 +133,7 @@ export function GuessForm({ game, people, pending, disabled, busy, autoFocus, on
           </li>) : <li role="presentation" className="no-match">No matching people. Try another name.</li>}
       </ul>}
     </div>
-    <div className="turn-actions">
+    <div className="guess-actions">
       <button type="button" disabled={locked} onClick={() => void play(onSkip)}>
         Skip
       </button>

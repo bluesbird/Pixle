@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Game } from "../src/api";
 import {
-  createAttempt, formatCountdown, hasGuessed, matchPeople, MAX_SUGGESTIONS, normalize, practiceKind,
+  createGuess, formatCountdown, hasGuessed, matchPeople, MAX_SUGGESTIONS, normalize, practiceKind,
 } from "../src/game";
 
 const people = [
@@ -17,7 +17,7 @@ const names = (query: string, guesses: Game["guesses"] = []) =>
 const level = { level: 1, grid: 8, width: 768, height: 768, url: "/puzzles/bbde88819742bd384112a358/level-01.jpg" };
 const daily: Game = {
   date: "2026-10-28", puzzle_id: "bbde88819742bd384112a358", mode: "daily", status: "playing",
-  attempts: 0, max_attempts: 5, level, levels: [level], guesses: [],
+  guesses_used: 0, max_guesses: 5, level, levels: [level], guesses: [],
   credits_url: "/puzzles/bbde88819742bd384112a358/credits.md",
 };
 const practiceId = "abcdef0123456789abcdef0123456789";
@@ -53,7 +53,7 @@ test.describe("matchPeople", () => {
   });
 
   test("leaves out people who were already guessed", () => {
-    expect(names("t", [{ attempt: 1, skipped: false, name: "Tom Hanks", correct: false }])).toEqual(["Taylor Swift"]);
+    expect(names("t", [{ number: 1, skipped: false, name: "Tom Hanks", correct: false }])).toEqual(["Taylor Swift"]);
   });
 
   test("limits the number of suggestions", () => {
@@ -64,7 +64,7 @@ test.describe("matchPeople", () => {
 
 test.describe("hasGuessed", () => {
   test("compares normalized names", () => {
-    expect(hasGuessed([{ attempt: 1, skipped: false, name: "Beyoncé", correct: false }], "beyonce")).toBe(true);
+    expect(hasGuessed([{ number: 1, skipped: false, name: "Beyoncé", correct: false }], "beyonce")).toBe(true);
     expect(hasGuessed([], "Adele")).toBe(false);
   });
 });
@@ -75,21 +75,21 @@ test.describe("practiceKind", () => {
     expect(practiceKind(daily)).toBeNull();
     expect(practiceKind({ ...daily, mode: "practice", practice_id: practiceId })).toBe("mosaic");
     expect(practiceKind({ ...daily, mode: "practice", practice_id: practiceId, puzzle_id: "practice-abcdef0123456789" }))
-      .toBe("random");
+      .toBe("pixelated");
   });
 });
 
-test.describe("createAttempt", () => {
+test.describe("createGuess", () => {
   test("gives each daily guess a fresh request ID", () => {
-    const first = createAttempt(daily, "Adele");
-    const second = createAttempt(daily, "Adele");
+    const first = createGuess(daily, "Adele");
+    const second = createGuess(daily, "Adele");
     expect(first).toMatchObject({ mode: "daily", date: "2026-10-28", guess: "Adele" });
     expect(first?.request_id).toMatch(/^[0-9a-f-]{36}$/);
     expect(first?.request_id).not.toBe(second?.request_id);
   });
 
-  test("targets the practice round", () => {
-    expect(createAttempt({ ...daily, mode: "practice", practice_id: practiceId }, "Adele"))
+  test("targets the practice game", () => {
+    expect(createGuess({ ...daily, mode: "practice", practice_id: practiceId }, "Adele"))
       .toMatchObject({ mode: "practice", practice_id: practiceId, guess: "Adele" });
   });
 });

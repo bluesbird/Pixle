@@ -7,7 +7,7 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config
 
-from backend.catalog import configure_puzzle
+from backend.catalogue import configure_puzzle
 from backend.database import make_engine
 
 
@@ -39,7 +39,7 @@ def main():
     revision.add_argument("--autogenerate", action="store_true")
     configure = commands.add_parser("configure-puzzle")
     configure.add_argument("--date", required=True, type=date.fromisoformat)
-    configure.add_argument("--asset-id", required=True)
+    configure.add_argument("--puzzle-id", required=True)
     args = parser.parse_args()
     engine = make_engine()
     try:
@@ -52,7 +52,7 @@ def main():
                 command.revision(config, message=args.message, autogenerate=args.autogenerate)
             print("Created migration revision.")
         else:
-            configure_puzzle(engine, args.date, args.asset_id)
+            configure_puzzle(engine, args.date, args.puzzle_id)
             print(f"Configured puzzle for {args.date.isoformat()}.")
     finally:
         engine.dispose()

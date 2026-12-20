@@ -8,11 +8,11 @@ from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from backend.catalog import resolve_person
+from backend.catalogue import resolve_person
 from backend.database import Game, Guess, Person, Player, Puzzle, Result
 from backend.errors import ApiError, ErrorCode
 from backend.rules import finish_status, level_outputs, visible_level
-from backend.schemas import GameOutput, GuessOutput, PersonOutput, StatisticsOutput
+from backend.schemas import GameOutput, GuessOutput, PersonOutput, DailyRecordOutput
 from backend.services import COOKIE, ensure_catalogue_seeded, player, portrait_path, portrait_url
 
 
@@ -47,11 +47,11 @@ class DailyService:
         if puzzle_date < start:
             return None
         target_id = _scheduled_target(self.context, start, puzzle_date)
-        asset_id = self.context.targets[target_id]
-        levels = self.context.levels[asset_id]
+        puzzle_id = self.context.targets[target_id]
+        levels = self.context.levels[puzzle_id]
         try:
             with session.begin_nested():
-                session.add(Puzzle(date=puzzle_date, asset_id=asset_id, target_id=target_id, levels=levels))
+                session.add(Puzzle(date=puzzle_date, asset_id=puzzle_id, target_id=target_id, levels=levels))
                 session.flush()
         except IntegrityError:
             # Another request inserted the same date first.
@@ -60,11 +60,11 @@ class DailyService:
         return session.get(Puzzle, puzzle_date)
 
     def _game_output(self, session, puzzle, game):
-        attempts = game.attempts if game else 0
+        guesses_used = game.attempts if game else 0
         status = game.status if game else "playing"
         levels = level_outputs(puzzle.asset_id, puzzle.levels)
         maximum = len(levels)
-        level = visible_level(levels, attempts, status)
+        level = visible_level(levels, guesses_used, status)
         guesses = []
         if game:
             rows = session.execute(
@@ -72,7 +72,7 @@ class DailyService:
                 .where(Guess.game_id == game.id).order_by(Guess.attempt)
             )
             guesses = [
-                GuessOutput(attempt=guess.attempt, skipped=person is None,
+                GuessOutput(number=guess.attempt, skipped=person is None,
                             name=None if person is None else person.name,
                             correct=guess.person_id == puzzle.target_id)
                 for guess, person in rows
@@ -81,12 +81,12 @@ class DailyService:
         return GameOutput(
             date=puzzle.date, puzzle_id=puzzle.asset_id, status=status,
             mode="daily",
-            attempts=attempts, max_attempts=maximum,
+            guesses_used=guesses_used, max_guesses=maximum,
             level=level, levels=levels,
             guesses=guesses, credits_url=f"/puzzles/{puzzle.asset_id}/credits.md",
-            original_image_url=portrait_url(self.context, puzzle.target_id) if status != "playing" else None,
+            portrait_url=portrait_url(self.context, puzzle.target_id) if status != "playing" else None,
             score=result.score if result else None,
-            answer=session.get(Person, puzzle.target_id).name if status != "playing" else None,
+            target_name=session.get(Person, puzzle.target_id).name if status != "playing" else None,
         )
 
     def retrieve(self, puzzle_date, request, session):
@@ -116,7 +116,7 @@ class DailyService:
         return [PersonOutput(id=p.id, name=p.name)
                 for p in session.scalars(select(Person).order_by(Person.name))]
 
-    def person_photo(self, person_id: str):
+    def person_portrait(self, person_id: str):
         return FileResponse(portrait_path(self.context, person_id), media_type="image/jpeg")
 
     def submit_guess(self, puzzle_date: date, body, request: Request, session):
@@ -191,7 +191,7 @@ class DailyService:
         session.commit()
         return output
 
-    def statistics(self, request: Request, session):
+    def daily_record(self, request: Request, session):
         existing_player = player(session, request)
         played, total_score = session.execute(
             select(func.count(Result.game_id), func.coalesce(func.sum(Result.score), 0))
@@ -200,4 +200,4 @@ class DailyService:
         won = session.scalar(select(func.count(Game.id)).where(
             Game.player_id == existing_player.token_hash, Game.status == "won"
         ))
-        return StatisticsOutput(played=played, won=won, total_score=total_score)
+        return DailyRecordOutput(played=played, won=won, total_score=total_score)

@@ -3,7 +3,7 @@ from datetime import date
 from fastapi import Depends, Request, Response
 from sqlalchemy import text
 
-from backend.schemas import GameOutput, GuessInput, PersonOutput, SkipInput, StatisticsOutput
+from backend.schemas import GameOutput, GuessInput, PersonOutput, SkipInput, DailyRecordOutput
 
 
 def register_routes(app, session_dependency, daily_service, practice_service):
@@ -20,9 +20,9 @@ def register_routes(app, session_dependency, daily_service, practice_service):
     def people(session=Depends(session_dependency)):
         return daily_service.people(session)
 
-    @app.get("/api/people/{person_id}/photo")
-    def person_photo(person_id: str):
-        return daily_service.person_photo(person_id)
+    @app.get("/api/people/{person_id}/portrait")
+    def person_portrait(person_id: str):
+        return daily_service.person_portrait(person_id)
 
     @app.get("/api/puzzles/daily", response_model=GameOutput, response_model_exclude_none=True)
     def daily(request: Request, session=Depends(session_dependency)):
@@ -42,9 +42,9 @@ def register_routes(app, session_dependency, daily_service, practice_service):
     def skip_guess(puzzle_date: date, body: SkipInput, request: Request, session=Depends(session_dependency)):
         return daily_service.skip_guess(puzzle_date, body, request, session)
 
-    @app.post("/api/practice/random", response_model=GameOutput, response_model_exclude_none=True)
-    def start_practice_random(request: Request, session=Depends(session_dependency)):
-        return practice_service.start_practice_random(request, session)
+    @app.post("/api/practice/pixelated", response_model=GameOutput, response_model_exclude_none=True)
+    def start_practice_pixelated(request: Request, session=Depends(session_dependency)):
+        return practice_service.start_practice_pixelated(request, session)
 
     @app.post("/api/practice/mosaic", response_model=GameOutput, response_model_exclude_none=True)
     def start_practice_mosaic(request: Request, session=Depends(session_dependency)):
@@ -66,6 +66,6 @@ def register_routes(app, session_dependency, daily_service, practice_service):
     def practice_level(practice_id: str, level: int, request: Request, session=Depends(session_dependency)):
         return practice_service.practice_level(practice_id, level, request, session)
 
-    @app.get("/api/stats/me", response_model=StatisticsOutput)
-    def statistics(request: Request, session=Depends(session_dependency)):
-        return daily_service.statistics(request, session)
+    @app.get("/api/daily-record", response_model=DailyRecordOutput)
+    def daily_record(request: Request, session=Depends(session_dependency)):
+        return daily_service.daily_record(request, session)
