@@ -181,7 +181,7 @@ h3 { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; margin: 0 
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: #1d251f80;
+  background: #0e1013d9;
   display: grid;
   place-items: center;
   padding: 20px;
@@ -198,11 +198,13 @@ h3 { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; margin: 0 
   box-shadow: 0 14px 40px #00000026;
 }
 .howto-modal h2 { margin-bottom: 10px; }
-.howto-tip { margin-top: 22px; font-weight: 600; color: #705228; }
+.howto-tip-row { margin-top: 22px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: center; }
+.howto-tip { grid-column: 2 / 4; margin: 0 0 0 12px; font-size: 20px; line-height: 1.35; font-weight: 600; color: #705228; }
 .howto-tip-image {
-  width: min(320px, 100%);
+  grid-column: 1;
+  grid-row: 1;
+  width: 100%;
   border-radius: 10px;
-  margin: 10px auto 0;
   display: block;
 }
 .howto-actions { margin-top: 16px; display: flex; justify-content: flex-end; }
@@ -276,6 +278,9 @@ footer { border-top: 1px solid #d9d9cc; margin-top: 20px; padding: 14px 0 18px; 
   .daily-record dl div:last-child { padding-right: 0; }
   .howto-example { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .howto-modal { padding: 18px; }
+  .howto-tip-row { display: block; }
+  .howto-tip { margin: 0; font-size: inherit; line-height: inherit; }
+  .howto-tip-image { width: min(320px, 100%); margin: 10px auto 0; }
   .card-heading, .mosaic-caption { padding: 12px 14px; }
   .progress { margin: 2px 0 12px; }
   h2 { margin: 0 0 6px; }
