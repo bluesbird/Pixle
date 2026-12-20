@@ -167,6 +167,11 @@ async function guess(page: Page, name: string) {
   await page.getByRole("button", { name: "Make a guess" }).click();
 }
 
+async function startPractice(page: Page, name: "Pixelated" | "Mosaic") {
+  await page.getByRole("button", { name: "Practice", exact: true }).click();
+  await page.getByRole("button", { name, exact: true }).click();
+}
+
 async function openGame(page: Page) {
   await page.goto("/");
   const gotIt = page.getByRole("button", { name: "Got it" });
@@ -251,7 +256,7 @@ test("empty daily puzzle offers a clear retry without invented game state", asyn
   await expect(page.getByRole("alert")).toContainText("No puzzle is available");
   await expect(page.getByRole("button", { name: "Refresh progress" })).toBeEnabled();
   await expect(page.getByRole("combobox")).toHaveCount(0);
-  await page.getByRole("button", { name: "Pixle practice" }).click();
+  await startPractice(page, "Pixelated");
   await page.getByRole("combobox", { name: "Your guess" }).fill("A");
   await expect(page.getByRole("option", { name: "Adele" })).toBeVisible();
 });
@@ -273,7 +278,7 @@ test("refresh failure preserves the current mosaic and guess history", async ({ 
 test("an expired practice round explains itself and refresh returns to the daily puzzle", async ({ page }) => {
   const api = await mockApi(page);
   await openGame(page);
-  await page.getByRole("button", { name: "Pixle practice" }).click();
+  await startPractice(page, "Pixelated");
   await expect(page.getByText("Practice mode (unscored)")).toBeVisible();
   api.expirePractice();
   await guess(page, "Adele");
@@ -373,15 +378,24 @@ test("follows system theme until a manual choice is saved", async ({ page }) => 
 test("random practice rounds are unscored and replayable", async ({ page }) => {
   await mockApi(page);
   await openGame(page);
-  const pixlePractice = page.getByRole("button", { name: "Pixle practice" });
-  const mosaicPractice = page.getByRole("button", { name: "Mosaic practice" });
+  const practiceMenu = page.getByRole("button", { name: "Practice", exact: true });
+  const pixlePractice = page.getByRole("button", { name: "Pixelated", exact: true });
+  const mosaicPractice = page.getByRole("button", { name: "Mosaic", exact: true });
+  await expect(pixlePractice).toHaveCount(0);
+  await practiceMenu.click();
+  await expect(practiceMenu).toHaveAttribute("aria-expanded", "true");
   await expect(pixlePractice).toHaveAttribute("aria-pressed", "false");
   await expect(mosaicPractice).toHaveAttribute("aria-pressed", "false");
   await pixlePractice.click();
+  await expect(practiceMenu).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByText("Practice mode (unscored)")).toBeVisible();
+  await practiceMenu.click();
   await expect(pixlePractice).toHaveAttribute("aria-pressed", "true");
   await expect(mosaicPractice).toHaveAttribute("aria-pressed", "false");
   await expect(pixlePractice).not.toHaveCSS("background-color", await mosaicPractice.evaluate((button) => getComputedStyle(button).backgroundColor));
-  await expect(page.getByText("Practice mode (unscored)")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(pixlePractice).toHaveCount(0);
+  await expect(practiceMenu).toBeFocused();
   await expect(page.getByRole("img", { name: /detail level 1/ })).toBeVisible();
   await page.getByRole("button", { name: "Skip" }).click();
   await expect(page.getByText("Skipped", { exact: true })).toBeVisible();
@@ -392,6 +406,7 @@ test("random practice rounds are unscored and replayable", async ({ page }) => {
   await page.getByRole("button", { name: "Play next" }).click();
   await expect(page.getByText("Practice mode (unscored)")).toBeVisible();
   await expect(page.getByRole("img", { name: /detail level 1/ })).toBeVisible();
+  await practiceMenu.click();
   await expect(pixlePractice).toHaveAttribute("aria-pressed", "true");
 });
 
@@ -401,7 +416,7 @@ test("a detail level picked after one round does not carry over to the next", as
   await guess(page, "Albert Einstein");
   await page.getByRole("button", { name: "Show detail level 1" }).click();
   await expect(page.getByRole("img", { name: /detail level 1/ })).toBeVisible();
-  await page.getByRole("button", { name: "Pixle practice" }).click();
+  await startPractice(page, "Pixelated");
   await expect(page.getByRole("img", { name: /detail level 1/ })).toBeVisible();
   await guess(page, "Tom Hanks");
   await expect(page.getByRole("img", { name: /original portrait/i })).toBeVisible();
@@ -411,12 +426,17 @@ test("a detail level picked after one round does not carry over to the next", as
 test("random mosaic practice mode can be started", async ({ page }) => {
   await mockApi(page);
   await openGame(page);
-  const pixlePractice = page.getByRole("button", { name: "Pixle practice" });
-  const mosaicPractice = page.getByRole("button", { name: "Mosaic practice" });
-  await mosaicPractice.click();
+  const practiceMenu = page.getByRole("button", { name: "Practice", exact: true });
+  const pixlePractice = page.getByRole("button", { name: "Pixelated", exact: true });
+  const mosaicPractice = page.getByRole("button", { name: "Mosaic", exact: true });
+  await practiceMenu.click();
+  await page.getByRole("heading", { name: "Guess the famous person." }).click();
+  await expect(mosaicPractice).toHaveCount(0);
+  await startPractice(page, "Mosaic");
+  await expect(page.getByText("Practice mode (unscored)")).toBeVisible();
+  await practiceMenu.click();
   await expect(mosaicPractice).toHaveAttribute("aria-pressed", "true");
   await expect(pixlePractice).toHaveAttribute("aria-pressed", "false");
-  await expect(page.getByText("Practice mode (unscored)")).toBeVisible();
   await expect(page.getByText("PRACTICE / UNSCORED")).toBeVisible();
   await expect(page.getByRole("img", { name: /detail level 1/ })).toBeVisible();
 });

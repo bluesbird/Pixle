@@ -1,22 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { AboutPage } from "./AboutPage";
-import type { PracticeKind } from "./api";
 import { Countdown } from "./components/Countdown";
 import { HeaderActions } from "./components/HeaderActions";
 import { HowToModal, markHowToSeen } from "./components/HowToModal";
 import { MosaicCard } from "./components/MosaicCard";
 import { PlayPanel } from "./components/PlayPanel";
+import { PracticeMenu } from "./components/PracticeMenu";
 import { isFinished, practiceKind, roundKey, type Preview } from "./game";
 import { useGame } from "./hooks/useGame";
 import { useSyncedHeight } from "./hooks/useSyncedHeight";
 import { useTheme } from "./hooks/useTheme";
 
 const isAboutPage = window.location.pathname === "/about";
-
-const PRACTICE_MODES: { kind: PracticeKind; label: string }[] = [
-  { kind: "random", label: "Pixle practice" },
-  { kind: "mosaic", label: "Mosaic practice" },
-];
 
 export function App() {
   const theme = useTheme();
@@ -46,13 +41,8 @@ export function App() {
       </a>
       <div className="masthead-actions">
         <div className="quick-actions">
-          {PRACTICE_MODES.map(({ kind, label }) =>
-            <button key={kind} className="top-action" type="button"
-              aria-pressed={activePractice === kind}
-              disabled={play.busy || play.loading}
-              onClick={() => void play.startPractice(kind)}>
-              {label}
-            </button>)}
+          <PracticeMenu active={activePractice} disabled={play.busy || play.loading}
+            onStart={(kind) => void play.startPractice(kind)} />
         </div>
         {headerActions("masthead-utility")}
       </div>

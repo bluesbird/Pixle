@@ -33,7 +33,8 @@ test("live API plays practice rounds with their images", async ({ page }) => {
   };
   await page.goto("/");
   await page.getByRole("button", { name: "Got it", exact: true }).click();
-  await page.getByRole("button", { name: "Pixle practice" }).click();
+  await page.getByRole("button", { name: "Practice", exact: true }).click();
+  await page.getByRole("button", { name: "Pixelated", exact: true }).click();
   await expect(page.getByText("Practice mode (unscored)")).toBeVisible();
   for (let level = 1; level <= 5; level++) {
     await imageLoaded(new RegExp(`detail level ${level} of`));
@@ -41,7 +42,9 @@ test("live API plays practice rounds with their images", async ({ page }) => {
   }
   await expect(page.getByRole("heading", { name: "Meet this face." })).toBeVisible();
   await imageLoaded(/original portrait/i);
-  await page.getByRole("button", { name: "Mosaic practice" }).click();
-  await expect(page.getByRole("button", { name: "Mosaic practice" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Practice", exact: true }).click();
+  await page.getByRole("button", { name: "Mosaic", exact: true }).click();
   await imageLoaded(/detail level 1 of/);
+  await page.getByRole("button", { name: "Practice", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Mosaic", exact: true })).toHaveAttribute("aria-pressed", "true");
 });

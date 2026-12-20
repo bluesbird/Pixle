@@ -37,11 +37,48 @@ a { color: inherit; text-underline-offset: 4px; }
 }
 .top-action { min-height: 36px; }
 .top-action:hover:not(:disabled) { background: #eef3e8; border-color: #b7c1ab; }
-.top-action[aria-pressed="true"] {
+.top-action[aria-pressed="true"],
+.practice-toggle.active {
   background: #e3e8dc;
   border-color: #334e3c;
   color: #233d2c;
 }
+.practice-menu { position: relative; }
+.practice-toggle { display: inline-flex; align-items: center; gap: 6px; }
+.practice-toggle svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.practice-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.practice-menu-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  min-width: 140px;
+  padding: 4px;
+  border: 1px solid #c6ccb9;
+  border-radius: 8px;
+  background: #fffdf7;
+  box-shadow: 0 8px 24px #2a2f2214;
+}
+.practice-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #243b2e;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 10px;
+  text-align: left;
+  white-space: nowrap;
+}
+.practice-option:hover:not(:disabled) { background: #eef3e8; }
+.practice-option[aria-pressed="true"] { background: #e3e8dc; }
+.practice-option svg { width: 6px; height: 6px; fill: currentColor; }
 .top-help-button {
   min-height: 36px;
   min-width: 36px;
@@ -278,11 +315,20 @@ footer { border-top: 1px solid #d9d9cc; margin-top: 20px; padding: 14px 0 18px; 
   background: #343840;
   border-color: #5e6570;
 }
-:root[data-theme="dark"] .top-action[aria-pressed="true"] {
+:root[data-theme="dark"] .top-action[aria-pressed="true"],
+:root[data-theme="dark"] .practice-toggle.active {
   color: #f0f2f6;
   background: #3a3a36;
   border-color: #47705a;
 }
+:root[data-theme="dark"] .practice-menu-list {
+  background: #25282e;
+  border-color: #4a4e57;
+  box-shadow: 0 8px 24px #00000040;
+}
+:root[data-theme="dark"] .practice-option { color: #e7e9ed; background: transparent; }
+:root[data-theme="dark"] .practice-option:hover:not(:disabled) { background: #343840; }
+:root[data-theme="dark"] .practice-option[aria-pressed="true"] { background: #3a3a36; }
 :root[data-theme="dark"] .github-link { color: #e7e9ed; }
 :root[data-theme="dark"] .eyebrow,
 :root[data-theme="dark"] h3 { color: #b6bdc9; }
