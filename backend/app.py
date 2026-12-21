@@ -16,6 +16,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from backend.daily import DailyService
 from backend.database import DailyPuzzle, make_engine
 from backend.errors import ApiError, ErrorCode
+from backend.leaderboard import LeaderboardService
 from backend.practice import PracticeService
 from backend.routes import register_routes
 from backend.services import (
@@ -61,6 +62,7 @@ def create_app(engine=None, today=None, secure_cookie=None, google=None):
     daily_service = DailyService(context)
     practice_service = PracticeService(context)
     sign_in_service = SignInService(context, google)
+    leaderboard_service = LeaderboardService(context)
 
     @app.middleware("http")
     async def private_responses(request, call_next):
@@ -86,7 +88,7 @@ def create_app(engine=None, today=None, secure_cookie=None, google=None):
             "detail": "Database temporarily unavailable", "code": ErrorCode.DATABASE_UNAVAILABLE,
         })
 
-    register_routes(app, session_dependency, daily_service, practice_service, sign_in_service)
+    register_routes(app, session_dependency, daily_service, practice_service, sign_in_service, leaderboard_service)
     if metrics_port:
         Instrumentator(excluded_handlers=["^/api/health$"]).instrument(
             app, latency_lowr_buckets=LATENCY_BUCKETS

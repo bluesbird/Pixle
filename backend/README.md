@@ -85,8 +85,9 @@ are not mounted as static files.
 | `POST /api/practice/{practice_id}/skip` | Skip to the next practice level |
 | `GET /api/practice/{practice_id}/level-{n}.jpg` | Authenticated practice mosaic image |
 | `GET /api/daily-record` | This player's daily record: finished games, wins, total score |
+| `GET /api/leaderboard` | All-time leaderboard of signed-in players: the top 50 and this player's own row |
 
-Puzzle, guess, and daily record routes require the session cookie. Session creation
+Puzzle, guess, daily record, and leaderboard routes require the session cookie. Session creation
 sets an opaque, HttpOnly, SameSite=Lax cookie scoped to `/api`, retained for one
 year. Only its SHA-256 hash is stored; no IP address is used as an identifier.
 Keep the cookie between requests and reloads. Clearing it loses access to that

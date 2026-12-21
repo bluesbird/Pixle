@@ -78,3 +78,13 @@ class DailyRecordOutput(BaseModel):
     won: int
     total_score: int
     win_streak: int
+
+
+class LeaderboardRow(DailyRecordOutput):
+    rank: int
+    username: str
+
+
+class LeaderboardOutput(BaseModel):
+    rows: list[LeaderboardRow]  # The top 50 by rank, then the current player's row if it ranks below them.
+    own_rank: int | None  # The current signed-in player's rank; None when anonymous or without a finished daily game.

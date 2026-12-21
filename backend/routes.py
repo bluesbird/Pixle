@@ -3,12 +3,14 @@ from datetime import date
 from fastapi import Depends, Request, Response
 from sqlalchemy import text
 
-from backend.schemas import GameOutput, GuessInput, PersonOutput, SessionOutput, SkipInput, DailyRecordOutput, UsernameInput
+from backend.schemas import (
+    GameOutput, GuessInput, PersonOutput, SessionOutput, SkipInput, DailyRecordOutput, LeaderboardOutput, UsernameInput,
+)
 from backend.services import create_session
 from backend.usernames import change_username
 
 
-def register_routes(app, session_dependency, daily_service, practice_service, sign_in_service):
+def register_routes(app, session_dependency, daily_service, practice_service, sign_in_service, leaderboard_service):
     @app.get("/api/health")
     def health(session=Depends(session_dependency)):
         session.execute(text("SELECT 1"))
@@ -88,3 +90,7 @@ def register_routes(app, session_dependency, daily_service, practice_service, si
     @app.get("/api/daily-record", response_model=DailyRecordOutput)
     def daily_record(request: Request, session=Depends(session_dependency)):
         return daily_service.daily_record(request, session)
+
+    @app.get("/api/leaderboard", response_model=LeaderboardOutput)
+    def leaderboard(request: Request, session=Depends(session_dependency)):
+        return leaderboard_service.leaderboard(request, session)

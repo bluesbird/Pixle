@@ -145,6 +145,8 @@ Dependency: `google-auth[requests]` in `requirements-api.txt`.
 
 ## Step 5: Leaderboard
 
+-[x] **Done**
+
 - `GET /api/leaderboard` (`leaderboard.py`), all time only. Week and month periods are a later feature (`private_docs/TODO.md` T4).
   - Signed-in players only, daily games only.
   - Ranked by total score, with ties broken by average score and then username.

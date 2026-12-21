@@ -52,6 +52,16 @@ export const dailyRecordSchema = z.object({
   win_streak: z.number().int().nonnegative(),
 });
 export type DailyRecord = z.infer<typeof dailyRecordSchema>;
+/** The top 50 rows by rank, then the own row if it ranks below them. A row needs a finished daily game. */
+export const leaderboardSchema = z.object({
+  rows: z.array(dailyRecordSchema.extend({
+    rank: z.number().int().positive(),
+    username: z.string().min(1),
+    played: z.number().int().positive(),
+  })),
+  own_rank: z.number().int().positive().nullable(),
+});
+export type Leaderboard = z.infer<typeof leaderboardSchema>;
 export const pendingSchema = z.discriminatedUnion("mode", [
   z.object({
     mode: z.literal("daily"),
@@ -179,6 +189,7 @@ export const gameApi = {
   changeUsername: (username: string) => request("/api/me/username", sessionSchema, { username }),
   people: () => request("/api/people", peopleSchema),
   dailyRecord: () => request("/api/daily-record", dailyRecordSchema),
+  leaderboard: () => request("/api/leaderboard", leaderboardSchema),
   daily: () => request("/api/puzzles/daily", gameSchema),
   practice: (practiceId: string) => request(`/api/practice/${practiceId}`, gameSchema),
   startPractice: (kind: PracticeKind) => request(`/api/practice/${kind}`, gameSchema, {}),

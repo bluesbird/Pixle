@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AboutPage } from "./AboutPage";
+import { LeaderboardPage } from "./LeaderboardPage";
 import { Countdown } from "./components/Countdown";
 import { HeaderActions } from "./components/HeaderActions";
 import { HowToModal, markHowToSeen } from "./components/HowToModal";
@@ -12,11 +13,12 @@ import { useGame } from "./hooks/useGame";
 import { useSyncedHeight } from "./hooks/useSyncedHeight";
 import { useTheme } from "./hooks/useTheme";
 
-const isAboutPage = window.location.pathname === "/about";
+const PAGES: Partial<Record<string, "about" | "leaderboard">> = { "/about": "about", "/leaderboard": "leaderboard" };
+const page = PAGES[window.location.pathname] ?? "game";
 
 export function App() {
   const theme = useTheme();
-  const play = useGame({ autoLoad: !isAboutPage });
+  const play = useGame({ autoLoad: page === "game" });
   const { game } = play;
   const [picked, setPicked] = useState<{ key: string; preview: Preview } | null>(null);
   const [showHowTo, setShowHowTo] = useState(false);
@@ -50,7 +52,9 @@ export function App() {
           onSignOut={() => void play.signOut()} onChangeUsername={play.changeUsername} />
       </div>
     </header>
-    {isAboutPage ? <AboutPage /> : <main>
+    {page === "about" && <AboutPage />}
+    {page === "leaderboard" && <LeaderboardPage onSignIn={play.prepareSignIn} />}
+    {page === "game" && <main>
       <section className="intro" aria-label="Daily photo mosaic">
         <div className="intro-row">
           <p className="eyebrow">The Daily Face Mosaic</p>
@@ -69,7 +73,10 @@ export function App() {
     {showHowTo && <HowToModal onClose={() => setShowHowTo(false)} />}
     <footer>
       <Countdown />
-      <a className="about-link" href="/about">About Pixle</a>
+      <div className="footer-links">
+        <a href="/leaderboard">Leaderboard</a>
+        <a href="/about">About Pixle</a>
+      </div>
     </footer>
   </div>;
 }
