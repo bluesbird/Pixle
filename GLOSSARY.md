@@ -72,9 +72,36 @@ _Avoid_: Result (for the points)
 A player's totals over their finished daily games: games played, games won, and points earned.
 _Avoid_: Statistics, stats
 
+**Win streak**:
+The number of consecutive daily puzzles a player has won, up to the latest one. A loss or a daily puzzle not played ends it.
+_Avoid_: Streak (alone), playing streak
+
+**Leaderboard**:
+The ranking of signed-in players by their total score from daily games.
+_Avoid_: Ranking, high scores
+
 **Player**:
-An anonymous identity tied to one browser. It has no account, no recovery, and no identity across devices.
-_Avoid_: User, account, session (for the player; the session cookie is how a player is recognised)
+Whoever plays: the owner of games and a daily record. A player is either anonymous or signed in.
+_Avoid_: User, account, session (for the player; a browser session decides which player a browser plays as)
+
+**Anonymous player**:
+A player tied to one browser, with no linked identity and no way to recover it or use it on another device.
+
+**Signed-in player**:
+A player with a linked identity, reachable from any browser that signs in with it.
+_Avoid_: Registered user, member (UI text may still say "account" for a signed-in player's data, as in "Delete account")
+
+**Browser session**:
+One browser's link to its anonymous player and, while signed in, to its signed-in player. The session cookie identifies it.
+_Avoid_: Login session, device
+
+**Linked identity**:
+An external sign-in, such as a Google account, attached to exactly one player.
+_Avoid_: Account, login (for the identity)
+
+**Username**:
+The public name a signed-in player is shown under on the leaderboard. Every signed-in player has one, chosen at random until they change it.
+_Avoid_: Display name, nickname, handle
 
 ### People
 

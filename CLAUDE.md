@@ -48,7 +48,7 @@ For local dev setup, PostgreSQL tests (`PIXLE_TEST_DATABASE_URL`), and the live 
 ## Working principles
 
 - Read the code you change and follow the patterns around it before you write anything new.
-- Name domain concepts with the terms in `GLOSSARY.md`, in code, comments, docs, and UI text, never with a term from its _Avoid_ lists.
+- Name domain concepts with the terms in `GLOSSARY.md`, in code, comments, docs, and UI text, never with a term from its _Avoid_ lists. The one exception: UI text calls a signed-in player's data an "account" (e.g. "Delete account"), because players look for that word.
 - Make the smallest change that solves the problem. Do not add abstractions, layers, or options for cases that do not exist yet.
 - For non-trivial tasks, investigate first, write a short plan, and then implement in small steps. Verify each step.
 - Keep each module and component focused on one job. Extend an existing module before you create a new one.
