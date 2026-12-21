@@ -1,17 +1,18 @@
 import hashlib
 import json
 import os
+import secrets
 from dataclasses import dataclass, field
 from datetime import date
 from functools import cache
 from pathlib import Path
 
-from fastapi import Request
+from fastapi import Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.catalogue import person_aliases, verified_levels
-from backend.database import DailyPuzzle, Person, Player
+from backend.database import BrowserSession, DailyPuzzle, Person, Player
 from backend.errors import ApiError, ErrorCode
 
 
@@ -88,17 +89,37 @@ def session_dependency_factory(database):
     return session_dependency
 
 
+def _hash_token(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
 def player(session, request: Request, lock=False):
     token = request.cookies.get(COOKIE, "")
     if len(token) != 43:
         raise ApiError(401, ErrorCode.SESSION_REQUIRED, "Create an anonymous session first")
-    query = select(Player).where(Player.token_hash == hashlib.sha256(token.encode()).hexdigest())
+    query = (select(Player).join(BrowserSession, BrowserSession.anonymous_player_id == Player.id)
+             .where(BrowserSession.token_hash == _hash_token(token)))
     if lock:
-        query = query.with_for_update()
+        query = query.with_for_update(of=Player)
     existing = session.scalar(query)
     if existing is None:
         raise ApiError(401, ErrorCode.SESSION_REQUIRED, "Anonymous session is invalid")
     return existing
+
+
+def create_session(context: AppContext, request: Request, response: Response, session):
+    if request.cookies.get(COOKIE):
+        player(session, request)
+        return {"status": "ready"}
+    token = secrets.token_urlsafe(32)
+    new_player = Player()
+    session.add(new_player)
+    session.flush()
+    session.add(BrowserSession(token_hash=_hash_token(token), anonymous_player_id=new_player.id))
+    session.commit()
+    response.set_cookie(COOKIE, token, max_age=31536000, httponly=True,
+                        secure=context.secure_cookie, samesite="lax", path="/api")
+    return {"status": "ready"}
 
 
 def portrait_path(context: AppContext, person_id):

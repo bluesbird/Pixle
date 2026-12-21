@@ -59,6 +59,8 @@ Independent of sign-in, and small, so it goes first.
 
 ## Step 2: Player id and browser sessions (refactor, behaviour unchanged)
 
+-[x] **Done**
+
 - `database.py`:
   - `Player`: `id` integer primary key, `created_at`.
   - New `BrowserSession` (table `sessions`): `token_hash` primary key, `anonymous_player_id` FK not null, `created_at`. `signed_in_player_id` arrives in step 3.

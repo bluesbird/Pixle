@@ -27,7 +27,7 @@ PRACTICE_ROUNDS_PER_PLAYER = 20
 @dataclass
 class PracticeGame:
     id: str
-    player_id: str
+    player_id: int
     target_id: str
     puzzle_id: str
     levels: list[LevelOutput]
@@ -56,7 +56,7 @@ class PracticeService:
         if game and game.expired(monotonic()):
             del self.games[practice_id]
             game = None
-        if not game or game.player_id != existing_player.token_hash:
+        if not game or game.player_id != existing_player.id:
             raise ApiError(404, ErrorCode.PRACTICE_NOT_FOUND, "Practice game not found")
         return game
 
@@ -116,7 +116,7 @@ class PracticeService:
             for index, grid in enumerate(PRACTICE_GRIDS, start=1)
         ]
         game = PracticeGame(
-            id=practice_id, player_id=existing_player.token_hash, target_id=target_id,
+            id=practice_id, player_id=existing_player.id, target_id=target_id,
             puzzle_id=puzzle_id, levels=levels,
             credits_url=f"/puzzles/{source_puzzle.puzzle_id}/credits.md" if source_puzzle else "/api/people",
             files=level_files,
@@ -128,7 +128,7 @@ class PracticeService:
         practice_id = uuid4().hex
         levels = level_outputs(puzzle_id, self.context.levels[puzzle_id])
         game = PracticeGame(
-            id=practice_id, player_id=existing_player.token_hash, target_id=target_id,
+            id=practice_id, player_id=existing_player.id, target_id=target_id,
             puzzle_id=puzzle_id, levels=levels, credits_url=f"/puzzles/{puzzle_id}/credits.md",
         )
         self._store(game)

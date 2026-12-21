@@ -1,19 +1,17 @@
-import hashlib
 import random
-import secrets
 from datetime import date
 
-from fastapi import Request, Response
+from fastapi import Request
 from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from backend.catalogue import resolve_person
-from backend.database import DailyPuzzle, Game, Guess, Person, Player, Score
+from backend.database import DailyPuzzle, Game, Guess, Person, Score
 from backend.errors import ApiError, ErrorCode
 from backend.rules import finish_status, level_outputs, visible_level, win_streak
 from backend.schemas import GameOutput, GuessOutput, PersonOutput, DailyRecordOutput
-from backend.services import COOKIE, ensure_catalogue_seeded, player, portrait_path, portrait_url
+from backend.services import ensure_catalogue_seeded, player, portrait_path, portrait_url
 
 
 def _scheduled_target(context, start, puzzle_date):
@@ -93,23 +91,11 @@ class DailyService:
         existing_player = player(session, request)
         puzzle = self._puzzle_for(session, puzzle_date)
         game = session.scalar(select(Game).where(
-            Game.player_id == existing_player.token_hash, Game.puzzle_date == puzzle_date
+            Game.player_id == existing_player.id, Game.puzzle_date == puzzle_date
         ))
         output = self._game_output(session, puzzle, game)
         session.commit()
         return output
-
-    def create_session(self, request: Request, response: Response, session):
-        token = request.cookies.get(COOKIE)
-        if token:
-            player(session, request)
-            return {"status": "ready"}
-        token = secrets.token_urlsafe(32)
-        session.add(Player(token_hash=hashlib.sha256(token.encode()).hexdigest()))
-        session.commit()
-        response.set_cookie(COOKIE, token, max_age=31536000, httponly=True,
-                            secure=self.context.secure_cookie, samesite="lax", path="/api")
-        return {"status": "ready"}
 
     def people(self, session):
         ensure_catalogue_seeded(session, self.context)
@@ -126,10 +112,10 @@ class DailyService:
         puzzle = self._puzzle_for(session, puzzle_date)
         person = resolve_person(session, body.guess)
         game = session.scalar(select(Game).where(
-            Game.player_id == existing_player.token_hash, Game.puzzle_date == puzzle_date
+            Game.player_id == existing_player.id, Game.puzzle_date == puzzle_date
         ))
         if game is None:
-            game = Game(player_id=existing_player.token_hash, puzzle_date=puzzle_date,
+            game = Game(player_id=existing_player.id, puzzle_date=puzzle_date,
                         guesses_used=0, status="playing")
             session.add(game)
             session.flush()
@@ -164,10 +150,10 @@ class DailyService:
         existing_player = player(session, request, lock=True)
         puzzle = self._puzzle_for(session, puzzle_date)
         game = session.scalar(select(Game).where(
-            Game.player_id == existing_player.token_hash, Game.puzzle_date == puzzle_date
+            Game.player_id == existing_player.id, Game.puzzle_date == puzzle_date
         ))
         if game is None:
-            game = Game(player_id=existing_player.token_hash, puzzle_date=puzzle_date,
+            game = Game(player_id=existing_player.id, puzzle_date=puzzle_date,
                         guesses_used=0, status="playing")
             session.add(game)
             session.flush()
@@ -195,13 +181,13 @@ class DailyService:
         existing_player = player(session, request)
         played, total_score = session.execute(
             select(func.count(Score.game_id), func.coalesce(func.sum(Score.score), 0))
-            .join(Game, Game.id == Score.game_id).where(Game.player_id == existing_player.token_hash)
+            .join(Game, Game.id == Score.game_id).where(Game.player_id == existing_player.id)
         ).one()
         won = session.scalar(select(func.count(Game.id)).where(
-            Game.player_id == existing_player.token_hash, Game.status == "won"
+            Game.player_id == existing_player.id, Game.status == "won"
         ))
         statuses = dict(session.execute(
-            select(Game.puzzle_date, Game.status).where(Game.player_id == existing_player.token_hash)
+            select(Game.puzzle_date, Game.status).where(Game.player_id == existing_player.id)
         ).all())
         return DailyRecordOutput(
             played=played, won=won, total_score=total_score,

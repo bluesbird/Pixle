@@ -4,6 +4,7 @@ from fastapi import Depends, Request, Response
 from sqlalchemy import text
 
 from backend.schemas import GameOutput, GuessInput, PersonOutput, SkipInput, DailyRecordOutput
+from backend.services import create_session
 
 
 def register_routes(app, session_dependency, daily_service, practice_service):
@@ -13,8 +14,8 @@ def register_routes(app, session_dependency, daily_service, practice_service):
         return {"status": "ok"}
 
     @app.post("/api/session", status_code=201)
-    def create_session(request: Request, response: Response, session=Depends(session_dependency)):
-        return daily_service.create_session(request, response, session)
+    def start_session(request: Request, response: Response, session=Depends(session_dependency)):
+        return create_session(daily_service.context, request, response, session)
 
     @app.get("/api/people", response_model=list[PersonOutput])
     def people(session=Depends(session_dependency)):

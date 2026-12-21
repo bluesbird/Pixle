@@ -36,7 +36,15 @@ class DailyPuzzle(Base):
 class Player(Base):
     __tablename__ = "players"
 
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now)
+
+
+class BrowserSession(Base):
+    __tablename__ = "sessions"
+
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    anonymous_player_id: Mapped[int] = mapped_column(ForeignKey("players.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now)
 
 
@@ -49,7 +57,7 @@ class Game(Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    player_id: Mapped[str] = mapped_column(ForeignKey("players.token_hash"), index=True)
+    player_id: Mapped[int] = mapped_column(ForeignKey("players.id"), index=True)
     puzzle_date: Mapped[date] = mapped_column(ForeignKey("daily_puzzles.date"))
     guesses_used: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(10), default="playing")
