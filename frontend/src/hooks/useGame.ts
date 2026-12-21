@@ -12,6 +12,7 @@ const FINAL_FAILURES = [401, 404, 409, 422];
 /** Loads the current game and the player's daily record, and plays guesses against the API. */
 export function useGame({ autoLoad }: { autoLoad: boolean }) {
   const [session, setSession] = useState<Session | null>(null);
+  const [welcome, setWelcome] = useState(false);
   const [game, setGame] = useState<Game | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
   const [dailyRecord, setDailyRecord] = useState<DailyRecord | null>(null);
@@ -57,7 +58,10 @@ export function useGame({ autoLoad }: { autoLoad: boolean }) {
   }
 
   useEffect(() => {
-    if (autoLoad) void load(takeSignInError());
+    if (!autoLoad) return;
+    const signIn = takeSignInResult();
+    setWelcome(signIn.welcome);
+    void load(signIn.error);
   }, []);
 
   /** Runs one API call that returns the new game state, one at a time; returns whether it succeeded. */
@@ -149,21 +153,28 @@ export function useGame({ autoLoad }: { autoLoad: boolean }) {
     }
   }
 
+  /** Changes the signed-in player's username. Throws, so that the form can say why a name was refused. */
+  async function changeUsername(username: string) {
+    setSession(await gameApi.changeUsername(username));
+  }
+
   return {
-    session, game, people, dailyRecord, dailyRecordError, loading, busy, error, notice, pending, storageError,
+    session, welcome, game, people, dailyRecord, dailyRecordError, loading, busy, error, notice, pending, storageError,
     clearError: () => setError(""),
     /** Drops the pending guess before the sign-in navigation, so it is never retried as another player. */
     prepareSignIn: () => remember(null),
-    submitGuess, retryPending, skip, startPractice, refresh, reloadDailyRecord, signOut,
+    submitGuess, retryPending, skip, startPractice, refresh, reloadDailyRecord, signOut, changeUsername,
   };
 }
 
 export type GameState = ReturnType<typeof useGame>;
 
-/** Takes the error code the sign-in redirect put in the address, and removes it so a reload does not show it again. */
-function takeSignInError() {
-  const code = new URLSearchParams(window.location.search).get("sign_in_error");
-  if (code === null) return "";
-  history.replaceState(null, "", window.location.pathname);
-  return errorText(0, code);
+/** Takes what the sign-in redirect put in the address (an error code, or that a new player signed in), and removes
+ * it so a reload does not show it again. */
+function takeSignInResult() {
+  const query = new URLSearchParams(window.location.search);
+  const code = query.get("sign_in_error");
+  const welcome = query.get("signed_in") === "new";
+  if (code !== null || welcome) history.replaceState(null, "", window.location.pathname);
+  return { error: code === null ? "" : errorText(0, code), welcome };
 }

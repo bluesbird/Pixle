@@ -1,4 +1,4 @@
-"""Database management and daily puzzle assignment."""
+"""Database management, daily puzzle assignment, and renaming players."""
 
 import argparse
 from datetime import date
@@ -6,9 +6,13 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from backend.catalogue import configure_puzzle
-from backend.database import make_engine
+from backend.database import Player, make_engine
+from backend.errors import ApiError
+from backend.usernames import rename
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,6 +48,19 @@ def migrate(engine):
     return "Applied pending migrations."
 
 
+def rename_player(engine, old_username, new_username):
+    """Gives the signed-in player with the username `old_username`, ignoring case, a new one. Raises ApiError for a
+    new username that is invalid or taken."""
+    with Session(engine) as session:
+        player = session.scalar(select(Player).where(Player.username_key == old_username.lower()))
+        if player is None:
+            raise ValueError(f'No player has the username "{old_username}"')
+        previous = player.username
+        username = rename(session, player, new_username)
+        session.commit()
+    return f'Renamed "{previous}" to "{username}".'
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -54,6 +71,9 @@ def main():
     configure = commands.add_parser("configure-puzzle")
     configure.add_argument("--date", required=True, type=date.fromisoformat)
     configure.add_argument("--puzzle-id", required=True)
+    rename_command = commands.add_parser("rename-player")
+    rename_command.add_argument("old_username")
+    rename_command.add_argument("new_username")
     args = parser.parse_args()
     engine = make_engine()
     try:
@@ -65,6 +85,13 @@ def main():
                 config.attributes["connection"] = connection
                 command.revision(config, message=args.message, autogenerate=args.autogenerate)
             print("Created migration revision.")
+        elif args.command == "rename-player":
+            try:
+                print(rename_player(engine, args.old_username, args.new_username))
+            except ApiError as error:
+                raise SystemExit(error.detail) from None
+            except ValueError as error:
+                raise SystemExit(str(error)) from None
         else:
             configure_puzzle(engine, args.date, args.puzzle_id)
             print(f"Configured puzzle for {args.date.isoformat()}.")

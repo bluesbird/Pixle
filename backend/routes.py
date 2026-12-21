@@ -3,8 +3,9 @@ from datetime import date
 from fastapi import Depends, Request, Response
 from sqlalchemy import text
 
-from backend.schemas import GameOutput, GuessInput, PersonOutput, SessionOutput, SkipInput, DailyRecordOutput
+from backend.schemas import GameOutput, GuessInput, PersonOutput, SessionOutput, SkipInput, DailyRecordOutput, UsernameInput
 from backend.services import create_session
+from backend.usernames import change_username
 
 
 def register_routes(app, session_dependency, daily_service, practice_service, sign_in_service):
@@ -29,6 +30,10 @@ def register_routes(app, session_dependency, daily_service, practice_service, si
     @app.post("/api/sign-out", status_code=204)
     def sign_out(request: Request, session=Depends(session_dependency)):
         sign_in_service.sign_out(request, session)
+
+    @app.post("/api/me/username", response_model=SessionOutput)
+    def set_username(body: UsernameInput, request: Request, session=Depends(session_dependency)):
+        return change_username(session, request, body.username)
 
     @app.get("/api/people", response_model=list[PersonOutput])
     def people(session=Depends(session_dependency)):

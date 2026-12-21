@@ -16,6 +16,9 @@ type MockGuess = { number: number; skipped: false; name: string; correct: boolea
   { number: number; skipped: true; correct: false };
 type MockLevel = { level: number; grid: number; width: number; height: number; url: string };
 
+/** The one username the mocked server says another player already has. */
+const takenUsername = "Brave Falcon";
+
 /** One mocked game: the guess rules both modes share, as the server applies them. */
 function mockGame(targetId: string) {
   const guesses: MockGuess[] = [];
@@ -101,6 +104,17 @@ async function mockApi(page: Page, options: { empty?: boolean; commitAndDrop?: b
       signOuts += 1;
       username = null;
       return route.fulfill({ status: 204 });
+    }
+    if (url.pathname === "/api/me/username" && route.request().method() === "POST") {
+      const wanted = (route.request().postDataJSON() as { username: string }).username.trim().split(/\s+/).join(" ");
+      if (wanted.toLowerCase() === takenUsername.toLowerCase()) {
+        return route.fulfill({ status: 409, json: { detail: "Another player has this username", code: "username_taken" } });
+      }
+      if (wanted.length < 3) {
+        return route.fulfill({ status: 422, json: { detail: "Invalid username", code: "username_invalid" } });
+      }
+      username = wanted;
+      return route.fulfill({ json: { status: "ready", signed_in: true, username } });
     }
     if (url.pathname.startsWith(`/api/practice/${practiceId}/level-`)) {
       return route.fulfill({ status: 200, body: tinyImage, contentType: "image/png" });
@@ -499,11 +513,68 @@ test("a failed sign-in is explained and its code leaves the address", async ({ p
   await expect(page).toHaveURL((url) => url.pathname === "/" && url.search === "");
 });
 
-test("a long username fits a narrow screen", async ({ page }) => {
+test("a signed-in player changes their username from the menu", async ({ page }) => {
+  await mockApi(page, { username: "Sleepy Otter" });
+  await openGame(page);
+  await page.getByRole("button", { name: "Sleepy Otter" }).click();
+  await page.getByRole("button", { name: "Change username" }).click();
+  const field = page.getByRole("textbox", { name: "Username" });
+  await expect(field).toHaveValue("Sleepy Otter");
+  await expect(field).toBeFocused();
+  await field.fill("  Quiet   Comet ");
+  await page.getByRole("button", { name: "Save" }).click();
+  const playerMenu = page.getByRole("button", { name: "Quiet Comet" });
+  await expect(playerMenu).toBeFocused();
+  await expect(playerMenu).toHaveAttribute("aria-expanded", "false");
+  await expect(field).toHaveCount(0);
+});
+
+test("a refused username is explained and the form stays open", async ({ page }) => {
+  await mockApi(page, { username: "Sleepy Otter" });
+  await openGame(page);
+  const playerMenu = page.getByRole("button", { name: "Sleepy Otter" });
+  await playerMenu.click();
+  await page.getByRole("button", { name: "Change username" }).click();
+  const field = page.getByRole("textbox", { name: "Username" });
+  const refusal = page.locator(".rename-form [role='alert']");
+  await field.fill("ab");
+  await field.press("Enter");
+  await expect(refusal).toContainText("Use 3 to 20 letters or digits");
+  await field.fill(takenUsername.toLowerCase());
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(refusal).toContainText("Another player already has this username");
+  await expect(field).toHaveValue(takenUsername.toLowerCase());
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(field).toHaveCount(0);
+  await expect(playerMenu).toBeFocused();
+});
+
+test("after a first sign-in the menu shows the new username and offers to change it", async ({ page }) => {
+  await mockApi(page, { username: "Sleepy Otter" });
+  await openGame(page);
+  await page.goto("/?signed_in=new");
+  await expect(page.getByText("You're Sleepy Otter.")).toBeVisible();
+  await expect(page).toHaveURL((url) => url.pathname === "/" && url.search === "");
+  await page.getByRole("button", { name: "Change it?" }).click();
+  await expect(page.getByRole("textbox", { name: "Username" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("textbox", { name: "Username" })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Sleepy Otter" })).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByText("You're Sleepy Otter.")).toHaveCount(0);
+});
+
+test("a long username and its rename form fit a narrow screen", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await mockApi(page, { username: "W".repeat(20) });
   await openGame(page);
+  const fitsWidth = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   await expect(page.getByRole("button", { name: "W".repeat(20) })).toBeVisible();
   await expect(page.getByRole("button", { name: "Practice", exact: true })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await fitsWidth()).toBe(true);
+  await page.getByRole("button", { name: "W".repeat(20) }).click();
+  await page.getByRole("button", { name: "Change username" }).click();
+  const form = await page.locator(".rename-form").boundingBox();
+  expect(form && form.x >= 0 && form.x + form.width <= 360).toBe(true);
+  expect(await fitsWidth()).toBe(true);
 });

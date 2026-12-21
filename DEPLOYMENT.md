@@ -99,6 +99,12 @@ docker compose --env-file .env.production exec api python -m backend.manage conf
 Replace `YYYY-MM-DD` with an unassigned date. The puzzle ID above is the included
 Einstein example; other current IDs are listed in `puzzles/private/targets.json`.
 
+To replace an offensive username, rename the player:
+
+```sh
+docker compose --env-file .env.production exec api python -m backend.manage rename-player "old username" "new username"
+```
+
 ## Google sign-in
 
 Sign-in with Google stays off until all three of these are set in `.env.production`:

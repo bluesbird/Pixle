@@ -136,6 +136,8 @@ Dependency: `google-auth[requests]` in `requirements-api.txt`.
 
 ## Step 4: Change the username
 
+-[x] **Done**
+
 - `POST /api/me/username` `{ username }`: `clean_username` trims and collapses spaces, then checks 3–20 characters of letters, digits and single spaces, and the blocklist. Uniqueness comes from `IntegrityError` on `username_key`. Errors: `USERNAME_INVALID`, `USERNAME_TAKEN`, `SIGN_IN_REQUIRED`.
 - `python -m backend.manage rename-player "<old username>" "<new username>"`: the admin override, using `clean_username`.
 - Frontend: a rename form in the signed-in menu, and the "You're *sleepy otter*. Change it?" hint after `?signed_in=new`.

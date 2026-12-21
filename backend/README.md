@@ -45,7 +45,12 @@ Management commands:
 ```powershell
 python -m backend.manage migrate
 python -m backend.manage make-migration --message "add foo" --autogenerate
+python -m backend.manage rename-player "old username" "new username"
 ```
+
+`rename-player` gives a signed-in player a new username, for example one that slipped past
+the blocklist. It finds the player by username ignoring case and checks the new one with
+the same rules as `POST /api/me/username`.
 
 Explicit puzzle configuration imports the private offline manifest and reviewed catalogue,
 verifies public asset hashes and provenance, and stores the target reference and
@@ -66,6 +71,7 @@ are not mounted as static files.
 | `GET /api/sign-in/google` | Start a Google sign-in (a browser navigation, answered with a redirect) |
 | `GET /api/sign-in/google/callback` | Finish a Google sign-in; Google redirects the browser here |
 | `POST /api/sign-out` | Play as the browser's anonymous player again (204) |
+| `POST /api/me/username` | Change the signed-in player's username; returns `{status, signed_in, username}` |
 | `GET /api/people` | Full catalogue of `{id, name}` suggestions, no target flags |
 | `GET /api/people/{person_id}/portrait` | Public original portrait by person ID |
 | `GET /api/puzzles/daily` | Today's puzzle and this player's persisted progress |
@@ -108,6 +114,11 @@ gives it a random username, a known one switches the browser to its player, and
 sign-out switches back to the browser's anonymous player. Signing in replaces
 the session cookie's token. Only Google's account ID (`sub`) is stored, no email
 or name.
+
+A signed-in player can change their username with `POST /api/me/username`. The
+server trims and collapses spaces, then accepts 3 to 20 letters, digits and single
+spaces that are not on the blocklist in `backend/usernames.py` and that no other
+player has, ignoring case.
 
 Set all three variables to turn sign-in on:
 

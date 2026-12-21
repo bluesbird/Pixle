@@ -124,6 +124,14 @@ def player(session, request: Request, lock=False):
     return existing
 
 
+def signed_in_player(session, request: Request) -> Player:
+    """The player this browser is signed in as. An anonymous player gets SIGN_IN_REQUIRED."""
+    signed_in_player_id = browser_session(session, request).signed_in_player_id
+    if signed_in_player_id is None:
+        raise ApiError(403, ErrorCode.SIGN_IN_REQUIRED, "Sign in first")
+    return session.get(Player, signed_in_player_id)
+
+
 def set_session_cookie(context: AppContext, response: Response):
     """Sets a new random token as the session cookie and returns the hash to store for it."""
     token = secrets.token_urlsafe(32)

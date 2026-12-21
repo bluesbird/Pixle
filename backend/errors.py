@@ -20,6 +20,9 @@ class ErrorCode(StrEnum):
     DATABASE_UNAVAILABLE = "database_unavailable"
     SIGN_IN_FAILED = "sign_in_failed"
     SIGN_IN_UNAVAILABLE = "sign_in_unavailable"
+    SIGN_IN_REQUIRED = "sign_in_required"
+    USERNAME_INVALID = "username_invalid"
+    USERNAME_TAKEN = "username_taken"
 
 
 class ApiError(HTTPException):

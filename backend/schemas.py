@@ -25,6 +25,11 @@ class SkipInput(BaseModel):
     request_id: UUID
 
 
+class UsernameInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    username: str  # No limits here: clean_username decides, so the player learns what a username may be.
+
+
 class PersonOutput(BaseModel):
     id: str
     name: str

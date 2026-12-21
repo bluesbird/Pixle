@@ -92,6 +92,9 @@ const MESSAGES_BY_CODE: Partial<Record<string, string>> = {
   database_unavailable: UNAVAILABLE,
   sign_in_failed: "Signing in with Google did not work. Please try again.",
   sign_in_unavailable: "Signing in is unavailable right now. You can keep playing without signing in.",
+  sign_in_required: "Sign in first, then try again.",
+  username_invalid: "Use 3 to 20 letters or digits, with single spaces between words, and nothing offensive.",
+  username_taken: "Another player already has this username. Try a different one.",
 };
 
 /** Fallbacks for responses without a known code, such as from a proxy. */
@@ -172,6 +175,7 @@ export function errorMessage(error: unknown) {
 export const gameApi = {
   startSession: () => request("/api/session", sessionSchema, {}),
   signOut: () => request("/api/sign-out", z.undefined(), {}),
+  changeUsername: (username: string) => request("/api/me/username", sessionSchema, { username }),
   people: () => request("/api/people", peopleSchema),
   dailyRecord: () => request("/api/daily-record", dailyRecordSchema),
   daily: () => request("/api/puzzles/daily", gameSchema),
