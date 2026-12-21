@@ -79,6 +79,10 @@ a { color: inherit; text-underline-offset: 4px; }
 .practice-option:hover:not(:disabled) { background: #eef3e8; }
 .practice-option[aria-pressed="true"] { background: #e3e8dc; }
 .practice-option svg { width: 6px; height: 6px; fill: currentColor; }
+.sign-in-link { display: inline-flex; align-items: center; }
+.player-menu { min-width: 0; }
+.player-toggle { max-width: 100%; }
+.player-toggle span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
 .top-help-button {
   min-height: 36px;
   min-width: 36px;

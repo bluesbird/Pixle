@@ -4,6 +4,7 @@ import { Countdown } from "./components/Countdown";
 import { HeaderActions } from "./components/HeaderActions";
 import { HowToModal, markHowToSeen } from "./components/HowToModal";
 import { MosaicCard } from "./components/MosaicCard";
+import { PlayerMenu } from "./components/PlayerMenu";
 import { PlayPanel } from "./components/PlayPanel";
 import { PracticeMenu } from "./components/PracticeMenu";
 import { gameKey, isFinished, practiceKind, type Preview } from "./game";
@@ -43,6 +44,7 @@ export function App() {
         <div className="quick-actions">
           <PracticeMenu active={activePractice} disabled={play.busy || play.loading}
             onStart={(kind) => void play.startPractice(kind)} />
+          <PlayerMenu session={play.session} onSignIn={play.prepareSignIn} onSignOut={() => void play.signOut()} />
         </div>
         {headerActions("masthead-utility")}
       </div>

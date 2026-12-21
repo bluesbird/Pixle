@@ -124,8 +124,10 @@ Dependency: `google-auth[requests]` in `requirements-api.txt`.
 
 ## Step 3b: Sign in and sign out (frontend)
 
+-[x] **Done**
+
 - `sessionSchema` gains `signed_in` and `username`. `useGame` exposes them.
-- `HeaderActions.tsx`: a sign-in link (a plain `<a href="/api/sign-in/google">`, not fetch) or a signed-in menu (username, sign out).
+- `PlayerMenu.tsx`, next to `PracticeMenu` in the masthead (not `HeaderActions.tsx`, which renders twice, once per layout): a sign-in link (a plain `<a href="/api/sign-in/google">`, not fetch) or a signed-in menu (username, sign out).
 - **Clear the pending submission before the sign-in navigation and before sign-out.** Otherwise a guess saved for one player is retried as another.
 - Sign-out: `POST`, then `window.location.reload()`. A full reload drops all state that belonged to the previous player (game, daily record, practice game).
 

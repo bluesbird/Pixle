@@ -52,12 +52,14 @@ function mockGame(targetId: string) {
   };
 }
 
-async function mockApi(page: Page, options: { empty?: boolean; commitAndDrop?: boolean } = {}) {
+async function mockApi(page: Page, options: { empty?: boolean; commitAndDrop?: boolean; username?: string } = {}) {
   const daily = mockGame("albert-einstein");
   const practiceTarget = "tom-hanks";
   const practiceGame = mockGame(practiceTarget);
   const submissions: Submission[] = [];
   const practiceId = "abcdef0123456789abcdef0123456789";
+  let username = options.username ?? null;
+  let signOuts = 0;
   let dropped = false;
   let failDaily = false;
   let practiceExpired = false;
@@ -88,7 +90,18 @@ async function mockApi(page: Page, options: { empty?: boolean; commitAndDrop?: b
   };
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
-    if (url.pathname === "/api/session") return route.fulfill({ json: { status: "ready" } });
+    if (url.pathname === "/api/session") {
+      return route.fulfill({ json: { status: "ready", signed_in: username !== null, username } });
+    }
+    if (url.pathname === "/api/sign-in/google") {
+      username = "Sleepy Otter";
+      return route.fulfill({ status: 303, headers: { location: "/" } });
+    }
+    if (url.pathname === "/api/sign-out" && route.request().method() === "POST") {
+      signOuts += 1;
+      username = null;
+      return route.fulfill({ status: 204 });
+    }
     if (url.pathname.startsWith(`/api/practice/${practiceId}/level-`)) {
       return route.fulfill({ status: 200, body: tinyImage, contentType: "image/png" });
     }
@@ -158,6 +171,7 @@ async function mockApi(page: Page, options: { empty?: boolean; commitAndDrop?: b
   });
   return {
     submissions, guesses: daily.guesses,
+    signOuts: () => signOuts,
     setFailDaily: (value: boolean) => { failDaily = value; },
     expirePractice: () => { practiceExpired = true; },
   };
@@ -173,8 +187,8 @@ async function startPractice(page: Page, name: "Pixelated" | "Mosaic") {
   await page.getByRole("button", { name, exact: true }).click();
 }
 
-async function openGame(page: Page) {
-  await page.goto("/");
+async function openGame(page: Page, path = "/") {
+  await page.goto(path);
   const gotIt = page.getByRole("button", { name: "Got it" });
   if (await gotIt.isVisible()) {
     await gotIt.click();
@@ -447,4 +461,49 @@ test("mosaic practice can be started", async ({ page }) => {
   await expect(pixelatedPractice).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByText("PRACTICE / UNSCORED")).toBeVisible();
   await expect(page.getByRole("img", { name: /detail level 1 of/i })).toBeVisible();
+});
+
+test("signing in drops a guess saved for the anonymous player", async ({ page }) => {
+  await mockApi(page, { commitAndDrop: true });
+  await openGame(page);
+  const signIn = page.getByRole("link", { name: "Sign in" });
+  await expect(signIn).toHaveAttribute("href", "/api/sign-in/google");
+  await guess(page, "Adele");
+  await expect(page.getByRole("alert").filter({ hasText: "Connection interrupted" })).toBeVisible();
+  await signIn.click();
+  await expect(page.getByRole("button", { name: "Sleepy Otter" })).toBeVisible();
+  await expect(page.getByRole("img", { name: /detail level 2 of/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Make a guess" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Retry pending guess" })).toHaveCount(0);
+});
+
+test("a signed-in player sees their username and can sign out", async ({ page }) => {
+  const api = await mockApi(page, { username: "Sleepy Otter" });
+  await openGame(page);
+  const playerMenu = page.getByRole("button", { name: "Sleepy Otter" });
+  await expect(playerMenu).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in" })).toHaveCount(0);
+  await playerMenu.click();
+  await expect(playerMenu).toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/api/sign-in/google");
+  await expect(playerMenu).toHaveCount(0);
+  expect(api.signOuts()).toBe(1);
+});
+
+test("a failed sign-in is explained and its code leaves the address", async ({ page }) => {
+  await mockApi(page);
+  await openGame(page, "/?sign_in_error=sign_in_failed");
+  await expect(page.getByRole("img", { name: /detail level 1 of/i })).toBeVisible();
+  await expect(page.locator(".error-box[role='alert']")).toContainText("Signing in with Google did not work");
+  await expect(page).toHaveURL((url) => url.pathname === "/" && url.search === "");
+});
+
+test("a long username fits a narrow screen", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await mockApi(page, { username: "W".repeat(20) });
+  await openGame(page);
+  await expect(page.getByRole("button", { name: "W".repeat(20) })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Practice", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

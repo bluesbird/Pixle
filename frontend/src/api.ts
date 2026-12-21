@@ -68,7 +68,11 @@ export const pendingSchema = z.discriminatedUnion("mode", [
 ]);
 export type Pending = z.infer<typeof pendingSchema>;
 export type PracticeKind = "pixelated" | "mosaic";
-const sessionSchema = z.object({ status: z.literal("ready") });
+const sessionSchema = z.discriminatedUnion("signed_in", [
+  z.object({ status: z.literal("ready"), signed_in: z.literal(false), username: z.null() }),
+  z.object({ status: z.literal("ready"), signed_in: z.literal(true), username: z.string().min(1) }),
+]);
+export type Session = z.infer<typeof sessionSchema>;
 
 const UNAVAILABLE = "The game service is temporarily unavailable. Please try again.";
 
@@ -151,7 +155,7 @@ async function request<T>(path: string, schema: z.ZodType<T>, body?: unknown): P
   }
   let payload: unknown;
   try {
-    payload = await response.json();
+    if (response.status !== 204) payload = await response.json();
   } catch {
     throw new ApiError(502, "The game service returned an unreadable response. Please try again.");
   }
@@ -167,6 +171,7 @@ export function errorMessage(error: unknown) {
 /** The game endpoints. Writes are sent once; reads retry on network errors (see `request`). */
 export const gameApi = {
   startSession: () => request("/api/session", sessionSchema, {}),
+  signOut: () => request("/api/sign-out", z.undefined(), {}),
   people: () => request("/api/people", peopleSchema),
   dailyRecord: () => request("/api/daily-record", dailyRecordSchema),
   daily: () => request("/api/puzzles/daily", gameSchema),

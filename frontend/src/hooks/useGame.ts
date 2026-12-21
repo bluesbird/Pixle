@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { ApiError, errorMessage, gameApi, type DailyRecord, type Game, type Pending, type Person, type PracticeKind } from "../api";
+import {
+  ApiError, errorMessage, errorText, gameApi,
+  type DailyRecord, type Game, type Pending, type Person, type PracticeKind, type Session,
+} from "../api";
 import { createGuess, hasGuessed, isFinished, normalize } from "../game";
 import { usePendingSubmission } from "./usePendingSubmission";
 
@@ -8,6 +11,7 @@ const FINAL_FAILURES = [401, 404, 409, 422];
 
 /** Loads the current game and the player's daily record, and plays guesses against the API. */
 export function useGame({ autoLoad }: { autoLoad: boolean }) {
+  const [session, setSession] = useState<Session | null>(null);
   const [game, setGame] = useState<Game | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
   const [dailyRecord, setDailyRecord] = useState<DailyRecord | null>(null);
@@ -28,11 +32,11 @@ export function useGame({ autoLoad }: { autoLoad: boolean }) {
     }
   }
 
-  async function load() {
+  async function load(initialError = "") {
     setLoading(true);
-    setError("");
+    setError(initialError);
     try {
-      await gameApi.startSession();
+      setSession(await gameApi.startSession());
       setPeople(await gameApi.people());
       let daily: Game | null = null;
       try {
@@ -53,7 +57,7 @@ export function useGame({ autoLoad }: { autoLoad: boolean }) {
   }
 
   useEffect(() => {
-    if (autoLoad) void load();
+    if (autoLoad) void load(takeSignInError());
   }, []);
 
   /** Runs one API call that returns the new game state, one at a time; returns whether it succeeded. */
@@ -134,11 +138,32 @@ export function useGame({ autoLoad }: { autoLoad: boolean }) {
     await load();
   }
 
+  /** Signs out, then reloads so that nothing of the signed-in player's games stays on screen. */
+  async function signOut() {
+    remember(null);
+    try {
+      await gameApi.signOut();
+      window.location.reload();
+    } catch (failure) {
+      setError(errorMessage(failure));
+    }
+  }
+
   return {
-    game, people, dailyRecord, dailyRecordError, loading, busy, error, notice, pending, storageError,
+    session, game, people, dailyRecord, dailyRecordError, loading, busy, error, notice, pending, storageError,
     clearError: () => setError(""),
-    submitGuess, retryPending, skip, startPractice, refresh, reloadDailyRecord,
+    /** Drops the pending guess before the sign-in navigation, so it is never retried as another player. */
+    prepareSignIn: () => remember(null),
+    submitGuess, retryPending, skip, startPractice, refresh, reloadDailyRecord, signOut,
   };
 }
 
 export type GameState = ReturnType<typeof useGame>;
+
+/** Takes the error code the sign-in redirect put in the address, and removes it so a reload does not show it again. */
+function takeSignInError() {
+  const code = new URLSearchParams(window.location.search).get("sign_in_error");
+  if (code === null) return "";
+  history.replaceState(null, "", window.location.pathname);
+  return errorText(0, code);
+}
