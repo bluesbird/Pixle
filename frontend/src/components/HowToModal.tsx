@@ -25,7 +25,7 @@ export function HowToModal({ onClose }: { onClose: () => void }) {
         </figure>)}
       </div>
       <div className="howto-tip-row">
-        <p className="howto-tip">Tip: Step back and see the bigger picture</p>
+        <p className="howto-tip">Tip: Lean back and see the bigger picture</p>
         <img className="howto-tip-image" src="/how-to-tip.png" alt="Example tip image for stepping farther away." loading="lazy" />
       </div>
       <div className="howto-actions">
