@@ -100,6 +100,7 @@ async function mockApi(page: Page, options: { empty?: boolean; commitAndDrop?: b
       return route.fulfill({ json: {
         played: current().status === "playing" ? 0 : 1,
         won: current().status === "won" ? 1 : 0, total_score: current().score ?? 0,
+        win_streak: current().status === "won" ? 1 : 0,
       } });
     }
     if (url.pathname === "/api/puzzles/daily") {
@@ -180,6 +181,11 @@ async function openGame(page: Page) {
   }
 }
 
+function winStreak(page: Page) {
+  return page.getByRole("region", { name: "Your daily record" }).locator("div")
+    .filter({ has: page.getByText("Win streak", { exact: true }) }).getByRole("definition");
+}
+
 test("keyboard suggestions, reveals, completion, and reload", async ({ page }) => {
   await mockApi(page);
   await openGame(page);
@@ -200,6 +206,7 @@ test("keyboard suggestions, reveals, completion, and reload", async ({ page }) =
   const progressColor = await progressCorrect.evaluate((element) => getComputedStyle(element).backgroundColor);
   await expect(correctGuess).toHaveCSS("color", progressColor);
   await expect(page.locator(".result .score")).toHaveText("400");
+  await expect(winStreak(page)).toHaveText("1");
   await page.getByRole("button", { name: "Show detail level 1" }).click();
   await expect(page.getByRole("img", { name: /detail level 1 of/i })).toBeVisible();
   await page.getByRole("button", { name: "THE BIG PICTURE" }).click();
@@ -248,6 +255,7 @@ test("five misses end the game and disable further guesses", async ({ page }) =>
   await expect(page.getByText("Albert Einstein", { exact: true })).toBeVisible();
   await expect(page.getByRole("combobox")).toHaveCount(0);
   await expect(page.locator(".result .score")).toHaveText("0");
+  await expect(winStreak(page)).toHaveText("0");
 });
 
 test("empty daily puzzle offers a clear retry without invented game state", async ({ page }) => {

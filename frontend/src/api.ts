@@ -49,6 +49,7 @@ export const dailyRecordSchema = z.object({
   played: z.number().int().nonnegative(),
   won: z.number().int().nonnegative(),
   total_score: z.number().int().nonnegative(),
+  win_streak: z.number().int().nonnegative(),
 });
 export type DailyRecord = z.infer<typeof dailyRecordSchema>;
 export const pendingSchema = z.discriminatedUnion("mode", [

@@ -104,6 +104,7 @@ function DailyRecordCard({ record, error, onRetry }: { record: DailyRecord | nul
         <div><dt>Played</dt><dd>{record.played}</dd></div>
         <div><dt>Won</dt><dd>{record.won}</dd></div>
         <div><dt>Points</dt><dd>{record.total_score}</dd></div>
+        <div><dt>Win streak</dt><dd>{record.win_streak}</dd></div>
       </dl> :
       !error && <p className="muted">Your daily record loads with your puzzle.</p>}
     {error && <div role="alert"><p>{error}</p><button className="text-button" onClick={() => void onRetry()}>Retry daily record</button></div>}

@@ -47,6 +47,8 @@ class BrowserSession(Base):            # table "sessions"
 
 ## Step 1: Win streak in the daily record
 
+-[x] **Done**
+
 Independent of sign-in, and small, so it goes first.
 
 - `rules.py`: `win_streak(statuses, today)`, where `statuses` maps puzzle date to `won` / `lost` / `playing`. Start at today if today's game is finished, else at yesterday, so an unfinished today does not end the streak yet. Count back over consecutive `won` dates. A loss or a missing date stops the count.

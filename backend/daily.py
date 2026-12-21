@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from backend.catalogue import resolve_person
 from backend.database import DailyPuzzle, Game, Guess, Person, Player, Score
 from backend.errors import ApiError, ErrorCode
-from backend.rules import finish_status, level_outputs, visible_level
+from backend.rules import finish_status, level_outputs, visible_level, win_streak
 from backend.schemas import GameOutput, GuessOutput, PersonOutput, DailyRecordOutput
 from backend.services import COOKIE, ensure_catalogue_seeded, player, portrait_path, portrait_url
 
@@ -200,4 +200,10 @@ class DailyService:
         won = session.scalar(select(func.count(Game.id)).where(
             Game.player_id == existing_player.token_hash, Game.status == "won"
         ))
-        return DailyRecordOutput(played=played, won=won, total_score=total_score)
+        statuses = dict(session.execute(
+            select(Game.puzzle_date, Game.status).where(Game.player_id == existing_player.token_hash)
+        ).all())
+        return DailyRecordOutput(
+            played=played, won=won, total_score=total_score,
+            win_streak=win_streak(statuses, self.context.current_date())
+        )

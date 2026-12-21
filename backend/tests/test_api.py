@@ -63,9 +63,9 @@ class ApiTests(unittest.TestCase):
         self.addCleanup(self.client.__exit__, None, None, None)
         self.assertEqual(self.client.post("/api/session").status_code, 201)
 
-    def guess(self, name, request_id=None, client=None):
+    def guess(self, name, request_id=None, client=None, puzzle_date=DAY):
         return (client or self.client).post(
-            f"/api/puzzles/{DAY}/guesses",
+            f"/api/puzzles/{puzzle_date}/guesses",
             json={"guess": name, "request_id": request_id or str(uuid4())},
         )
 
@@ -133,9 +133,44 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(body["target_name"], "Albert Einstein")
         self.assertTrue(body["guesses"][-1]["correct"])
         self.assertEqual(self.client.get("/api/daily-record").json(),
-                         {"played": 1, "won": 1, "total_score": 400})
+                         {"played": 1, "won": 1, "total_score": 400, "win_streak": 1})
         self.assertEqual(self.guess("Adele").status_code, 409)
         self.assertTrue(body["portrait_url"].startswith("/api/people/"))
+
+    def play_daily(self, puzzle_date, names):
+        configure_puzzle(self.engine, puzzle_date, PUZZLE_ID)
+        self.today = puzzle_date
+        for name in names:
+            self.assertEqual(self.guess(name, puzzle_date=puzzle_date).status_code, 200)
+
+    def win_streak(self):
+        return self.client.get("/api/daily-record").json()["win_streak"]
+
+    def test_win_streak_counts_consecutive_daily_wins(self):
+        for offset in range(3):
+            self.play_daily(DAY + timedelta(days=offset), ["Albert Einstein"])
+        self.assertEqual(self.win_streak(), 3)
+
+    def test_win_streak_ends_at_a_loss(self):
+        self.play_daily(DAY, ["Albert Einstein"])
+        self.play_daily(DAY + timedelta(days=1), ["Adele", "Beyonce", "Rihanna", "Taylor Swift", "Drake"])
+        self.assertEqual(self.win_streak(), 0)
+        self.play_daily(DAY + timedelta(days=2), ["Albert Einstein"])
+        self.assertEqual(self.win_streak(), 1)
+
+    def test_win_streak_ends_at_a_daily_puzzle_not_played(self):
+        self.play_daily(DAY, ["Albert Einstein"])
+        self.play_daily(DAY + timedelta(days=2), ["Albert Einstein"])
+        self.assertEqual(self.win_streak(), 1)
+
+    def test_unfinished_today_does_not_end_the_win_streak(self):
+        self.play_daily(DAY, ["Albert Einstein"])
+        self.play_daily(DAY + timedelta(days=1), [])
+        self.assertEqual(self.win_streak(), 1)
+        self.play_daily(DAY + timedelta(days=1), ["Adele"])
+        self.assertEqual(self.win_streak(), 1)
+        self.play_daily(DAY + timedelta(days=2), [])
+        self.assertEqual(self.win_streak(), 0)
 
     def test_original_image_is_hidden_until_finish(self):
         initial = self.client.get("/api/puzzles/daily").json()
@@ -167,7 +202,7 @@ class ApiTests(unittest.TestCase):
         self.assertNotIn("score", body)
         self.assertEqual(self.client.get(body["portrait_url"]).status_code, 200)
         self.assertEqual(self.client.get("/api/daily-record").json(),
-                         {"played": 0, "won": 0, "total_score": 0})
+                         {"played": 0, "won": 0, "total_score": 0, "win_streak": 0})
 
     def test_mosaic_practice_uses_available_puzzle_levels(self):
         tomorrow = DAY + timedelta(days=1)
@@ -269,7 +304,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual([guess["skipped"] for guess in body["guesses"]], [True] * 5)
         self.assertEqual(body["target_name"], "Albert Einstein")
         self.assertEqual(self.client.get("/api/daily-record").json(),
-                         {"played": 1, "won": 0, "total_score": 0})
+                         {"played": 1, "won": 0, "total_score": 0, "win_streak": 0})
 
     def test_practice_skip_advances_without_scoring(self):
         practice = self.client.post("/api/practice/pixelated").json()
@@ -324,7 +359,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(body["target_name"], "Albert Einstein")
         self.assertEqual(self.guess("Albert Einstein").status_code, 409)
         self.assertEqual(self.client.get("/api/daily-record").json(),
-                         {"played": 1, "won": 0, "total_score": 0})
+                         {"played": 1, "won": 0, "total_score": 0, "win_streak": 0})
 
     def test_idempotent_submission_and_conflicting_replay(self):
         request_id = str(uuid4())
@@ -654,7 +689,7 @@ class LegacySchemaTests(unittest.TestCase):
             body = client.get("/api/puzzles/daily").json()
             self.assertEqual((body["status"], body["guesses_used"], body["score"]), ("won", 1, 500))
             self.assertEqual(body["guesses"], [{"number": 1, "skipped": False, "name": "Albert Einstein", "correct": True}])
-            self.assertEqual(client.get("/api/daily-record").json(), {"played": 1, "won": 1, "total_score": 500})
+            self.assertEqual(client.get("/api/daily-record").json(), {"played": 1, "won": 1, "total_score": 500, "win_streak": 1})
 
 
 class NormalizationTests(unittest.TestCase):

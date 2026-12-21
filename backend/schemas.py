@@ -66,3 +66,4 @@ class DailyRecordOutput(BaseModel):
     played: int
     won: int
     total_score: int
+    win_streak: int

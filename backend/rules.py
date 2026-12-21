@@ -1,4 +1,6 @@
-"""Guess rules shared by daily and practice games."""
+"""Guess rules shared by daily and practice games, and the win streak of daily games."""
+
+from datetime import date, timedelta
 
 from backend.schemas import LevelOutput
 
@@ -23,3 +25,12 @@ def finish_status(guesses_used, max_guesses, correct):
     if correct:
         return "won"
     return "lost" if guesses_used >= max_guesses else "playing"
+
+
+def win_streak(statuses: dict[date, str], today: date) -> int:
+    day = today if statuses.get(today) in ("won", "lost") else today - timedelta(days=1)
+    streak = 0
+    while statuses.get(day) == "won":
+        streak += 1
+        day -= timedelta(days=1)
+    return streak
