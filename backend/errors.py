@@ -22,6 +22,7 @@ class ErrorCode(StrEnum):
     SIGN_IN_UNAVAILABLE = "sign_in_unavailable"
     SIGN_IN_REQUIRED = "sign_in_required"
     USERNAME_INVALID = "username_invalid"
+    USERNAME_NOT_ALLOWED = "username_not_allowed"
     USERNAME_TAKEN = "username_taken"
 
 

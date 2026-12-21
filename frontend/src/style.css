@@ -79,13 +79,25 @@ a { color: inherit; text-underline-offset: 4px; }
 .practice-option:hover:not(:disabled) { background: #eef3e8; }
 .practice-option[aria-pressed="true"] { background: #e3e8dc; }
 .practice-option svg { width: 6px; height: 6px; fill: currentColor; }
-.sign-in-link { display: inline-flex; align-items: center; }
-.player-menu { min-width: 0; }
-.player-toggle { max-width: 100%; }
-.player-toggle span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
-.player-welcome { width: max-content; max-width: calc(100vw - 40px); }
-.player-welcome p { margin: 0; padding: 8px 10px 4px; font-size: 13px; line-height: 1.4; }
-.player-welcome strong { white-space: nowrap; }
+.account-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px 9px 11px;
+  border-color: #334e3c;
+  border-radius: 999px;
+  background: #334e3c;
+  color: #fffef9;
+  white-space: nowrap;
+  box-shadow: none;
+}
+.account-button svg { flex: none; width: 15px; height: 15px; fill: currentColor; }
+.account-button span { overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
+.account-button:hover:not(:disabled) { background: #243f2d; border-color: #243f2d; }
+.account-button[aria-expanded="true"] { box-shadow: 0 0 0 3px #c6ccb9; }
+.account { margin-left: 8px; }
+.player-panel { width: max-content; max-width: calc(100vw - 40px); }
+.player-note { margin: 0; padding: 8px 10px 4px; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
 .rename-form { width: min(260px, calc(100vw - 40px)); padding: 12px; }
 .rename-form input { min-height: 40px; padding: 8px 10px; }
 .rename-error { margin: 8px 0 0; font-size: 12px; line-height: 1.4; color: #9a4d34; }
@@ -266,11 +278,13 @@ footer { border-top: 1px solid #d9d9cc; margin-top: 20px; padding: 14px 0 18px; 
 @media (max-width: 760px) {
   .shell { max-width: 550px; padding: 0 20px; }
   .masthead { align-items: center; flex-direction: row; gap: 8px; padding: 10px 0; }
-  .masthead-actions { flex: 1; justify-content: flex-end; align-items: center; gap: 0; min-width: 0; }
+  .masthead-actions { flex: 1; justify-content: flex-end; align-items: center; gap: 6px; min-width: 0; }
   .quick-actions { justify-content: flex-end; flex-wrap: nowrap; gap: 6px; min-width: 0; }
   .masthead-utility { display: none; }
   .top-action { font-size: 11px; padding: 8px 10px; min-height: 34px; }
   .top-help-button { min-height: 34px; min-width: 34px; height: 34px; width: 34px; font-size: 16px; }
+  .account { margin-left: 0; }
+  .account-button { max-width: 120px; }
   .intro-row { margin-bottom: 8px; }
   .intro-utility { display: inline-flex; }
   .brand-logo { width: 100px; }
@@ -348,6 +362,9 @@ footer { border-top: 1px solid #d9d9cc; margin-top: 20px; padding: 14px 0 18px; 
 :root[data-theme="dark"] .practice-option:hover:not(:disabled) { background: #343840; }
 :root[data-theme="dark"] .practice-option[aria-pressed="true"] { background: #3a3a36; }
 :root[data-theme="dark"] .rename-error { color: #e08e78; }
+:root[data-theme="dark"] .account-button { color: #f4f6fa; background: #46566b; border-color: #60728a; }
+:root[data-theme="dark"] .account-button:hover:not(:disabled) { background: #53667c; border-color: #60728a; }
+:root[data-theme="dark"] .account-button[aria-expanded="true"] { box-shadow: 0 0 0 3px #4a4e57; }
 :root[data-theme="dark"] .github-link { color: #e7e9ed; }
 :root[data-theme="dark"] .eyebrow,
 :root[data-theme="dark"] h3 { color: #b6bdc9; }

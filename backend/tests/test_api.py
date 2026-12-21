@@ -697,7 +697,7 @@ class ApiTests(unittest.TestCase):
         self.sign_in("alice")
         for blocked in ("Supershit", "Fu ck", "Ass Hat", "Sex 99", "Admin", "Admin2", "PixleTeam"):
             with self.subTest(blocked=blocked):
-                self.assertError(self.change_username(blocked), 422, "username_invalid")
+                self.assertError(self.change_username(blocked), 422, "username_not_allowed")
         for innocent in ("Grape Classic", "Passionate Bass", "Peacock Sussex", "Badminton Titan", "Analyst"):
             with self.subTest(innocent=innocent):
                 self.assertEqual(self.change_username(innocent).status_code, 200)
@@ -743,7 +743,7 @@ class ApiTests(unittest.TestCase):
             rename_player(self.engine, "Calm Heron", "Brave Finch")
         with self.assertRaises(ApiError) as refused:
             rename_player(self.engine, "Quiet Comet", "Admin")
-        self.assertEqual(refused.exception.code, ErrorCode.USERNAME_INVALID)
+        self.assertEqual(refused.exception.code, ErrorCode.USERNAME_NOT_ALLOWED)
         self.assertEqual(self.username(), "Quiet Comet")
 
     def test_catalogue_import_idempotency_and_conflict(self):

@@ -13,7 +13,8 @@ type Props = {
   onChangeUsername: (username: string) => Promise<void>;
 };
 
-/** Masthead sign-in link, or for a signed-in player a dropdown under their username. Closes on pick, Escape, or a click outside. */
+/** Sign-in link at the far right of the masthead, or for a signed-in player a button with their username in the same
+ * place that opens a dropdown. Closes on pick, Escape, or a click outside. */
 export function PlayerMenu({ session, welcome, onSignIn, onSignOut, onChangeUsername }: Props) {
   const [view, setView] = useState<View>("closed");
   const open = view !== "closed";
@@ -47,15 +48,19 @@ export function PlayerMenu({ session, welcome, onSignIn, onSignOut, onChangeUser
   }, [open]);
 
   if (!session) return null;
-  if (!session.signed_in) return <a className="top-action sign-in-link" href="/api/sign-in/google" onClick={onSignIn}>Sign in</a>;
-  return <div className="practice-menu player-menu" ref={root}>
-    <button ref={toggle} className="top-action practice-toggle player-toggle" type="button"
-      aria-expanded={open} aria-controls="player-menu-list" onClick={() => setView(open ? "closed" : "menu")}>
-      <span>{session.username}</span>
-      <svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="m3 4.5 3 3 3-3" /></svg>
+  if (!session.signed_in) {
+    return <a className="top-action account-button account" href="/api/sign-in/google" onClick={onSignIn}>
+      <PersonIcon />Sign in
+    </a>;
+  }
+  return <div className="practice-menu account" ref={root}>
+    <button ref={toggle} className="top-action account-button" type="button" aria-label={`Account: ${session.username}`}
+      title={session.username} aria-expanded={open} aria-controls="player-menu-list"
+      onClick={() => setView(open ? "closed" : "menu")}>
+      <PersonIcon /><span>{shortName(session.username)}</span>
     </button>
-    {view === "welcome" && <div className="practice-menu-list player-welcome" id="player-menu-list">
-      <p>You're <strong>{session.username}</strong>.</p>
+    {view === "welcome" && <div className="practice-menu-list player-panel" id="player-menu-list">
+      <p className="player-note">You're <strong>{session.username}</strong>.</p>
       <button className="practice-option" type="button" onClick={() => setView("rename")}>Change it?</button>
     </div>}
     {view === "menu" && <div className="practice-menu-list" id="player-menu-list">
@@ -74,6 +79,18 @@ export function PlayerMenu({ session, welcome, onSignIn, onSignOut, onChangeUser
         close();
       }} />}
   </div>;
+}
+
+/** The username as it fits the masthead: past 10 characters, its first 8 and an ellipsis. */
+function shortName(username: string) {
+  return username.length > 10 ? `${username.slice(0, 8).trimEnd()}…` : username;
+}
+
+function PersonIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 20.5c0-4.1 3.6-6.5 8-6.5s8 2.4 8 6.5V21H4Z" />
+  </svg>;
 }
 
 type RenameFormProps = {

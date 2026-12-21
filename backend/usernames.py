@@ -76,7 +76,7 @@ def clean_username(raw: str) -> str:
     lowered = username.lower()
     if (any(word in BLOCKED_WORDS for word in re.findall("[a-z]+", lowered))
             or any(fragment in lowered.replace(" ", "") for fragment in BLOCKED_FRAGMENTS)):
-        raise ApiError(422, ErrorCode.USERNAME_INVALID, "This username is not allowed")
+        raise ApiError(422, ErrorCode.USERNAME_NOT_ALLOWED, "This username is not allowed")
     return username
 
 

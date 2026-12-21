@@ -113,6 +113,9 @@ async function mockApi(page: Page, options: { empty?: boolean; commitAndDrop?: b
       if (wanted.length < 3) {
         return route.fulfill({ status: 422, json: { detail: "Invalid username", code: "username_invalid" } });
       }
+      if (wanted.toLowerCase() === "admin") {
+        return route.fulfill({ status: 422, json: { detail: "Not allowed", code: "username_not_allowed" } });
+      }
       username = wanted;
       return route.fulfill({ json: { status: "ready", signed_in: true, username } });
     }
@@ -495,7 +498,10 @@ test("a signed-in player sees their username and can sign out", async ({ page })
   const api = await mockApi(page, { username: "Sleepy Otter" });
   await openGame(page);
   const playerMenu = page.getByRole("button", { name: "Sleepy Otter" });
-  await expect(playerMenu).toBeVisible();
+  await expect(playerMenu).toHaveText("Sleepy O…");
+  const masthead = await page.locator(".masthead").boundingBox();
+  const account = await playerMenu.boundingBox();
+  expect(masthead && account && Math.abs(masthead.x + masthead.width - (account.x + account.width)) < 1).toBe(true);
   await expect(page.getByRole("link", { name: "Sign in" })).toHaveCount(0);
   await playerMenu.click();
   await expect(playerMenu).toHaveAttribute("aria-expanded", "true");
@@ -540,6 +546,9 @@ test("a refused username is explained and the form stays open", async ({ page })
   await field.fill("ab");
   await field.press("Enter");
   await expect(refusal).toContainText("Use 3 to 20 letters or digits");
+  await field.fill("Admin");
+  await field.press("Enter");
+  await expect(refusal).toContainText("This username is not allowed");
   await field.fill(takenUsername.toLowerCase());
   await page.getByRole("button", { name: "Save" }).click();
   await expect(refusal).toContainText("Another player already has this username");
@@ -569,9 +578,12 @@ test("a long username and its rename form fit a narrow screen", async ({ page })
   await mockApi(page, { username: "W".repeat(20) });
   await openGame(page);
   const fitsWidth = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-  await expect(page.getByRole("button", { name: "W".repeat(20) })).toBeVisible();
+  await expect(page.getByRole("button", { name: "W".repeat(20) })).toHaveText("W".repeat(8) + "…");
   await expect(page.getByRole("button", { name: "Practice", exact: true })).toBeVisible();
   expect(await fitsWidth()).toBe(true);
+  const logo = await page.locator(".brand-logo").boundingBox();
+  const practice = await page.getByRole("button", { name: "Practice", exact: true }).boundingBox();
+  expect(logo && practice && logo.x + logo.width <= practice.x).toBe(true);
   await page.getByRole("button", { name: "W".repeat(20) }).click();
   await page.getByRole("button", { name: "Change username" }).click();
   const form = await page.locator(".rename-form").boundingBox();

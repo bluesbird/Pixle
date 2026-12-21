@@ -93,7 +93,8 @@ const MESSAGES_BY_CODE: Partial<Record<string, string>> = {
   sign_in_failed: "Signing in with Google did not work. Please try again.",
   sign_in_unavailable: "Signing in is unavailable right now. You can keep playing without signing in.",
   sign_in_required: "Sign in first, then try again.",
-  username_invalid: "Use 3 to 20 letters or digits, with single spaces between words, and nothing offensive.",
+  username_invalid: "Use 3 to 20 letters or digits, with single spaces between words.",
+  username_not_allowed: "This username is not allowed. Please choose another one.",
   username_taken: "Another player already has this username. Try a different one.",
 };
 

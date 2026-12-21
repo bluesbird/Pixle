@@ -39,7 +39,7 @@ class BrowserSession(Base):            # table "sessions"
 | `services.py` | Resolving the current player, creating browser sessions | `player(session, request, lock=False) -> Player` (unchanged), `create_session` |
 | `sign_in.py` (new) | Start, callback, sign-out, claim or switch, moving today's game, delete account | `SignInService(context, google)` |
 | `sign_in.py` `GoogleSignIn` | All HTTP to Google | `authorization_url(state: str, code_challenge: str) -> str`, `verified_subject(code: str, code_verifier: str) -> str` (raises on any failure) |
-| `usernames.py` (new) | Word lists, blocklist, validation, random generation | `clean_username(raw: str) -> str` (raises `USERNAME_INVALID`), `assign_random_username(session, player)` |
+| `usernames.py` (new) | Word lists, blocklist, validation, random generation | `clean_username(raw: str) -> str` (raises `USERNAME_INVALID` or `USERNAME_NOT_ALLOWED`), `assign_random_username(session, player)` |
 | `leaderboard.py` (new) | The leaderboard read model | `LeaderboardService(context).leaderboard(request, session) -> LeaderboardOutput` |
 | `rules.py` | Win streak, shared by the daily record and the leaderboard | `win_streak(statuses: dict[date, str], today: date) -> int` |
 
@@ -138,7 +138,7 @@ Dependency: `google-auth[requests]` in `requirements-api.txt`.
 
 -[x] **Done**
 
-- `POST /api/me/username` `{ username }`: `clean_username` trims and collapses spaces, then checks 3–20 characters of letters, digits and single spaces, and the blocklist. Uniqueness comes from `IntegrityError` on `username_key`. Errors: `USERNAME_INVALID`, `USERNAME_TAKEN`, `SIGN_IN_REQUIRED`.
+- `POST /api/me/username` `{ username }`: `clean_username` trims and collapses spaces, then checks 3–20 characters of letters, digits and single spaces, and the blocklist. Uniqueness comes from `IntegrityError` on `username_key`. Errors: `USERNAME_INVALID`, `USERNAME_NOT_ALLOWED` (blocklist), `USERNAME_TAKEN`, `SIGN_IN_REQUIRED`.
 - `python -m backend.manage rename-player "<old username>" "<new username>"`: the admin override, using `clean_username`.
 - Frontend: a rename form in the signed-in menu, and the "You're *sleepy otter*. Change it?" hint after `?signed_in=new`.
 - Tests: valid, invalid, taken (ignoring case), blocklisted, and anonymous player rejected.

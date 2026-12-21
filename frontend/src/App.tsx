@@ -44,10 +44,10 @@ export function App() {
         <div className="quick-actions">
           <PracticeMenu active={activePractice} disabled={play.busy || play.loading}
             onStart={(kind) => void play.startPractice(kind)} />
-          <PlayerMenu session={play.session} welcome={play.welcome} onSignIn={play.prepareSignIn}
-            onSignOut={() => void play.signOut()} onChangeUsername={play.changeUsername} />
         </div>
         {headerActions("masthead-utility")}
+        <PlayerMenu session={play.session} welcome={play.welcome} onSignIn={play.prepareSignIn}
+          onSignOut={() => void play.signOut()} onChangeUsername={play.changeUsername} />
       </div>
     </header>
     {isAboutPage ? <AboutPage /> : <main>
