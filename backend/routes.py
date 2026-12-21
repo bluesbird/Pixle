@@ -3,19 +3,32 @@ from datetime import date
 from fastapi import Depends, Request, Response
 from sqlalchemy import text
 
-from backend.schemas import GameOutput, GuessInput, PersonOutput, SkipInput, DailyRecordOutput
+from backend.schemas import GameOutput, GuessInput, PersonOutput, SessionOutput, SkipInput, DailyRecordOutput
 from backend.services import create_session
 
 
-def register_routes(app, session_dependency, daily_service, practice_service):
+def register_routes(app, session_dependency, daily_service, practice_service, sign_in_service):
     @app.get("/api/health")
     def health(session=Depends(session_dependency)):
         session.execute(text("SELECT 1"))
         return {"status": "ok"}
 
-    @app.post("/api/session", status_code=201)
+    @app.post("/api/session", status_code=201, response_model=SessionOutput)
     def start_session(request: Request, response: Response, session=Depends(session_dependency)):
         return create_session(daily_service.context, request, response, session)
+
+    @app.get("/api/sign-in/google")
+    def start_sign_in(request: Request, session=Depends(session_dependency)):
+        return sign_in_service.start(request, session)
+
+    @app.get("/api/sign-in/google/callback")
+    def finish_sign_in(request: Request, code: str | None = None, state: str | None = None,
+                       error: str | None = None, session=Depends(session_dependency)):
+        return sign_in_service.callback(request, session, code, state, error)
+
+    @app.post("/api/sign-out", status_code=204)
+    def sign_out(request: Request, session=Depends(session_dependency)):
+        sign_in_service.sign_out(request, session)
 
     @app.get("/api/people", response_model=list[PersonOutput])
     def people(session=Depends(session_dependency)):

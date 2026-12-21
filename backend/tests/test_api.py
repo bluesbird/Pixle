@@ -1,3 +1,4 @@
+import base64
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 import hashlib
@@ -8,6 +9,7 @@ import shutil
 import tempfile
 import unittest
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlencode, urlsplit
 from uuid import uuid4
 
 from alembic import command
@@ -21,9 +23,11 @@ from sqlalchemy.schema import CreateTable
 
 from backend.app import create_app
 from backend.catalogue import ROOT, configure_puzzle, normalize_name, person_aliases, verified_levels
-from backend.database import Base, BrowserSession, DailyPuzzle, Game, Guess, Person, Score, make_engine
+from backend.database import Base, BrowserSession, DailyPuzzle, Game, Guess, Person, Player, Score, make_engine
+from backend.errors import ApiError, ErrorCode
 from backend.manage import alembic_config, migrate
 from backend.services import COOKIE, load_context
+from backend.sign_in import STATE_COOKIE, google_sign_in_from_environment
 
 
 DAY = date(2026, 10, 28)
@@ -31,6 +35,26 @@ TARGETS = json.loads((ROOT / "puzzles" / "private" / "targets.json").read_text(e
 PUZZLE_ID = TARGETS["albert-einstein"]
 SECOND_PUZZLE_ID = next(puzzle_id for person_id, puzzle_id in TARGETS.items() if person_id != "albert-einstein")
 PEOPLE_COUNT = len(json.loads((ROOT / "people" / "metadata.json").read_text(encoding="utf-8"))["people"])
+NO_GOOGLE = {"GOOGLE_CLIENT_ID": "", "GOOGLE_CLIENT_SECRET": "", "PUBLIC_URL": ""}
+
+
+class FakeGoogle:
+    """Stands in for Google. A code is "<subject>:<state>". As at Google, it works once, and only with the
+    PKCE verifier whose S256 challenge came with that state."""
+
+    def __init__(self):
+        self.challenges = {}
+
+    def authorization_url(self, state, code_challenge):
+        self.challenges[state] = code_challenge
+        return "https://accounts.google.test/auth?" + urlencode({"state": state})
+
+    def verified_subject(self, code, code_verifier):
+        subject, _, state = code.partition(":")
+        challenge = base64.urlsafe_b64encode(hashlib.sha256(code_verifier.encode()).digest()).rstrip(b"=").decode()
+        if not subject or self.challenges.pop(state, None) != challenge:
+            raise ApiError(400, ErrorCode.SIGN_IN_FAILED, "Google refused the code")
+        return subject
 
 
 class ApiTests(unittest.TestCase):
@@ -57,7 +81,7 @@ class ApiTests(unittest.TestCase):
         Base.metadata.create_all(self.engine)
         configure_puzzle(self.engine, DAY, PUZZLE_ID)
         self.today = DAY
-        self.app = create_app(self.engine, today=lambda: self.today, secure_cookie=False)
+        self.app = create_app(self.engine, today=lambda: self.today, secure_cookie=False, google=FakeGoogle())
         self.client = TestClient(self.app)
         self.client.__enter__()
         self.addCleanup(self.client.__exit__, None, None, None)
@@ -490,6 +514,158 @@ class ApiTests(unittest.TestCase):
             response = client.post("/api/session")
             self.assertIn("Secure", response.headers["set-cookie"])
             self.assertEqual(client.get("/api/puzzles/daily").status_code, 200)
+
+    def start_sign_in(self, client=None):
+        """Starts a sign-in and returns the state the browser takes to Google."""
+        response = (client or self.client).get("/api/sign-in/google", follow_redirects=False)
+        self.assertEqual(response.status_code, 303, response.text)
+        return parse_qs(urlsplit(response.headers["location"]).query)["state"][0]
+
+    def sign_in(self, subject, client=None):
+        """Signs in as the Google account `subject` and returns the callback's response."""
+        client = client or self.client
+        state = self.start_sign_in(client)
+        return client.get("/api/sign-in/google/callback", params={"code": f"{subject}:{state}", "state": state},
+                          follow_redirects=False)
+
+    def assertRedirect(self, response, location):
+        self.assertEqual((response.status_code, response.headers.get("location")), (303, location), response.text)
+
+    def test_first_sign_in_keeps_the_anonymous_games_and_leaves_a_new_anonymous_player(self):
+        anonymous = {"status": "ready", "signed_in": False, "username": None}
+        self.assertEqual(self.client.post("/api/session").json(), anonymous)
+        self.guess("Albert Einstein")
+        self.assertRedirect(self.sign_in("alice"), "/?signed_in=new")
+        session = self.client.post("/api/session").json()
+        self.assertTrue(session["signed_in"])
+        self.assertRegex(session["username"], r"^[a-z]+ [a-z]+$")
+        self.assertEqual(self.client.get("/api/daily-record").json()["won"], 1)
+        self.assertEqual(self.client.post("/api/sign-out").status_code, 204)
+        self.assertEqual(self.client.post("/api/session").json(), anonymous)
+        self.assertEqual(self.client.get("/api/daily-record").json()["played"], 0)
+        self.assertEqual(self.client.get("/api/puzzles/daily").json()["guesses_used"], 0)
+        self.assertRedirect(self.sign_in("alice"), "/")
+        self.assertEqual(self.client.post("/api/session").json()["username"], session["username"])
+        self.assertEqual(self.client.get("/api/daily-record").json()["won"], 1)
+
+    def test_a_second_browser_switches_to_the_signed_in_player_and_back_to_its_anonymous_player(self):
+        self.sign_in("alice")
+        self.guess("Albert Einstein")
+        username = self.client.post("/api/session").json()["username"]
+        with TestClient(self.app) as other:
+            other.post("/api/session")
+            self.guess("Adele", client=other)
+            self.assertRedirect(self.sign_in("alice", other), "/")
+            self.assertEqual(other.post("/api/session").json(),
+                             {"status": "ready", "signed_in": True, "username": username})
+            self.assertEqual(other.get("/api/puzzles/daily").json()["status"], "won")
+            self.assertEqual(other.post("/api/sign-out").status_code, 204)
+            self.assertFalse(other.post("/api/session").json()["signed_in"])
+            self.assertEqual([guess["name"] for guess in other.get("/api/puzzles/daily").json()["guesses"]], ["Adele"])
+        self.assertEqual(self.client.get("/api/puzzles/daily").json()["status"], "won")
+
+    def test_sign_in_moves_todays_game_only_to_a_signed_in_player_without_one(self):
+        def guessed_names(client):
+            return [guess["name"] for guess in client.get("/api/puzzles/daily").json()["guesses"]]
+
+        self.sign_in("alice")
+        self.client.post("/api/sign-out")
+        with TestClient(self.app) as first, TestClient(self.app) as second:
+            for client, name in ((first, "Adele"), (second, "Rihanna")):
+                client.post("/api/session")
+                self.guess(name, client=client)
+                self.sign_in("alice", client)
+                self.assertEqual(guessed_names(client), ["Adele"])
+                client.post("/api/sign-out")
+            self.assertEqual(guessed_names(first), [])
+            self.assertEqual(guessed_names(second), ["Rihanna"])
+
+    def test_sign_in_without_a_valid_browser_session_creates_one_first(self):
+        for token in (None, "short", "u" * 43):
+            with self.subTest(token=token), TestClient(self.app) as client:
+                if token:
+                    client.cookies.set(COOKIE, token, path="/api")
+                self.assertRedirect(self.sign_in(f"alice-{token}", client), "/?signed_in=new")
+                self.assertTrue(client.post("/api/session").json()["signed_in"])
+
+    def test_sign_in_state_lives_in_a_short_lived_cookie_of_the_sign_in_routes(self):
+        cookie = self.client.get("/api/sign-in/google", follow_redirects=False).headers["set-cookie"]
+        for attribute in (STATE_COOKIE + "=", "HttpOnly", "Max-Age=600", "Path=/api/sign-in", "SameSite=lax"):
+            self.assertIn(attribute, cookie)
+        self.sign_in("alice")
+        self.assertIsNone(self.client.cookies.get(STATE_COOKIE))
+
+    def test_failed_and_cancelled_sign_ins_redirect_and_leave_the_player_anonymous(self):
+        failed = "/?sign_in_error=sign_in_failed"
+        cases = {
+            "cancelled": (lambda state: {"error": "access_denied", "state": state}, "/"),
+            "forged state": (lambda state: {"code": "alice:" + state, "state": "forged"}, failed),
+            "no state": (lambda state: {"code": "alice:" + state}, failed),
+            "verification failed": (lambda state: {"code": "alice:unknown", "state": state}, failed),
+        }
+        for case, (params, location) in cases.items():
+            with self.subTest(case):
+                state = self.start_sign_in()
+                response = self.client.get("/api/sign-in/google/callback", params=params(state), follow_redirects=False)
+                self.assertRedirect(response, location)
+                self.assertFalse(self.client.post("/api/session").json()["signed_in"])
+
+    def test_sign_in_rotates_the_token(self):
+        old_token = self.client.cookies.get(COOKIE)
+        self.guess("Adele")
+        self.sign_in("alice")
+        self.assertNotIn(self.client.cookies.get(COOKIE), (None, old_token))
+        self.assertEqual(self.client.get("/api/puzzles/daily").json()["guesses_used"], 1)
+        with TestClient(self.app) as stale:
+            stale.cookies.set(COOKIE, old_token, path="/api")
+            self.assertError(stale.get("/api/puzzles/daily"), 401, "session_required")
+
+    def test_sign_out_keeps_the_token_and_needs_a_browser_session(self):
+        self.sign_in("alice")
+        token = self.client.cookies.get(COOKIE)
+        response = self.client.post("/api/sign-out")
+        self.assertEqual((response.status_code, response.headers.get("set-cookie")), (204, None))
+        self.assertEqual(self.client.cookies.get(COOKIE), token)
+        with TestClient(self.app) as anonymous:
+            self.assertError(anonymous.post("/api/sign-out"), 401, "session_required")
+
+    def test_usernames_are_unique_ignoring_case(self):
+        with Session(self.engine) as session, session.begin():
+            session.add(Player(username="Sleepy Otter", username_key="sleepy otter"))
+        usernames = []
+        with patch("backend.usernames.ADJECTIVES", ("sleepy",)), patch("backend.usernames.NOUNS", ("otter",)):
+            for subject in ("alice", "bob"):
+                with TestClient(self.app) as client:
+                    self.assertRedirect(self.sign_in(subject, client), "/?signed_in=new")
+                    usernames.append(client.post("/api/session").json()["username"])
+        for username in usernames:
+            self.assertRegex(username, r"^sleepy otter \d+$")
+        self.assertNotEqual(usernames[0], usernames[1])
+
+    def test_sign_in_is_unavailable_without_google_configuration(self):
+        with patch.dict(os.environ, NO_GOOGLE):
+            app = create_app(self.engine, today=lambda: DAY, secure_cookie=False)
+        with TestClient(app) as client:
+            client.post("/api/session")
+            for path in ("/api/sign-in/google", "/api/sign-in/google/callback?code=x&state=y"):
+                self.assertRedirect(client.get(path, follow_redirects=False), "/?sign_in_error=sign_in_unavailable")
+
+    def test_partial_google_configuration_refuses_to_start(self):
+        with patch.dict(os.environ, {**NO_GOOGLE, "GOOGLE_CLIENT_ID": "client-id"}):
+            with self.assertRaisesRegex(ValueError, "GOOGLE_CLIENT_SECRET"):
+                create_app(self.engine, today=lambda: DAY, secure_cookie=False)
+
+    def test_google_sign_in_asks_for_the_openid_scope_with_pkce(self):
+        configuration = {"GOOGLE_CLIENT_ID": "client-id", "GOOGLE_CLIENT_SECRET": "secret",
+                         "PUBLIC_URL": "https://pixle.example/"}
+        with patch.dict(os.environ, configuration):
+            url = urlsplit(google_sign_in_from_environment().authorization_url("the-state", "the-challenge"))
+        self.assertEqual(url.netloc, "accounts.google.com")
+        self.assertEqual(parse_qs(url.query), {
+            "client_id": ["client-id"], "redirect_uri": ["https://pixle.example/api/sign-in/google/callback"],
+            "response_type": ["code"], "scope": ["openid"], "state": ["the-state"],
+            "code_challenge": ["the-challenge"], "code_challenge_method": ["S256"],
+        })
 
     def test_catalogue_import_idempotency_and_conflict(self):
         configure_puzzle(self.engine, DAY, PUZZLE_ID)

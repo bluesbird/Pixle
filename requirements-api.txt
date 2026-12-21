@@ -6,3 +6,4 @@ psycopg[binary]>=3.2,<4
 prometheus-client>=0.20,<1
 prometheus-fastapi-instrumentator>=7.1,<9
 Pillow>=11,<12
+google-auth[requests]>=2.40,<3

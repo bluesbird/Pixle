@@ -23,6 +23,7 @@ from backend.services import (
     resolve_secure_cookie,
     session_dependency_factory,
 )
+from backend.sign_in import SignInService, google_sign_in_from_environment
 
 
 LOGGER = logging.getLogger(__name__)
@@ -31,11 +32,12 @@ ROOT = Path(__file__).resolve().parent.parent
 LATENCY_BUCKETS = (0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30)
 
 
-def create_app(engine=None, today=None, secure_cookie=None):
+def create_app(engine=None, today=None, secure_cookie=None, google=None):
     owns_engine = engine is None
     database = engine if engine is not None else make_engine()
     current_date = today or (lambda: datetime.now(timezone.utc).date())
     secure_cookie = resolve_secure_cookie(secure_cookie)
+    google = google if google is not None else google_sign_in_from_environment()
     # Prometheus metrics are off unless METRICS_PORT is set. They use their own
     # port because the API port is published on the host.
     metrics_port = os.environ.get("METRICS_PORT")
@@ -58,6 +60,7 @@ def create_app(engine=None, today=None, secure_cookie=None):
     session_dependency = session_dependency_factory(database)
     daily_service = DailyService(context)
     practice_service = PracticeService(context)
+    sign_in_service = SignInService(context, google)
 
     @app.middleware("http")
     async def private_responses(request, call_next):
@@ -83,7 +86,7 @@ def create_app(engine=None, today=None, secure_cookie=None):
             "detail": "Database temporarily unavailable", "code": ErrorCode.DATABASE_UNAVAILABLE,
         })
 
-    register_routes(app, session_dependency, daily_service, practice_service)
+    register_routes(app, session_dependency, daily_service, practice_service, sign_in_service)
     if metrics_port:
         Instrumentator(excluded_handlers=["^/api/health$"]).instrument(
             app, latency_lowr_buckets=LATENCY_BUCKETS

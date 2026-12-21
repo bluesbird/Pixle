@@ -37,6 +37,9 @@ class Player(Base):
     __tablename__ = "players"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # Only signed-in players have a username. The lowercased key makes it unique ignoring case.
+    username: Mapped[str | None] = mapped_column(String(20))
+    username_key: Mapped[str | None] = mapped_column(String(20), unique=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now)
 
 
@@ -45,6 +48,16 @@ class BrowserSession(Base):
 
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     anonymous_player_id: Mapped[int] = mapped_column(ForeignKey("players.id"))
+    signed_in_player_id: Mapped[int | None] = mapped_column(ForeignKey("players.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now)
+
+
+class LinkedIdentity(Base):
+    __tablename__ = "linked_identities"
+
+    provider: Mapped[str] = mapped_column(String(20), primary_key=True)
+    subject: Mapped[str] = mapped_column(String(255), primary_key=True)
+    player_id: Mapped[int] = mapped_column(ForeignKey("players.id"), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now)
 
 

@@ -7,7 +7,9 @@ export function AboutPage() {
       <h2 id="about-privacy-title">Privacy</h2>
       <p>
         Pixle has no accounts. To keep your progress and daily record, the server sets one
-        functional cookie with a random session ID and stores your guesses with it. Your theme
+        functional cookie with a random session ID and stores your guesses with it. Starting a
+        Google sign-in sets a second functional cookie for at most ten minutes, so that the sign-in
+        can only finish in the browser that started it. Your theme
         preference stays in your browser. The server processes IP addresses, request paths and
         timestamps to deliver the app and diagnose problems.
       </p>

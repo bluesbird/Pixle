@@ -18,6 +18,8 @@ class ErrorCode(StrEnum):
     ALREADY_GUESSED = "already_guessed"
     REQUEST_ID_REUSED = "request_id_reused"
     DATABASE_UNAVAILABLE = "database_unavailable"
+    SIGN_IN_FAILED = "sign_in_failed"
+    SIGN_IN_UNAVAILABLE = "sign_in_unavailable"
 
 
 class ApiError(HTTPException):

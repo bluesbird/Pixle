@@ -86,6 +86,8 @@ const MESSAGES_BY_CODE: Partial<Record<string, string>> = {
   request_id_reused: "This guess conflicts with your saved game. Refresh your progress before continuing.",
   image_not_found: "A picture for this game is missing. Please try again later.",
   database_unavailable: UNAVAILABLE,
+  sign_in_failed: "Signing in with Google did not work. Please try again.",
+  sign_in_unavailable: "Signing in is unavailable right now. You can keep playing without signing in.",
 };
 
 /** Fallbacks for responses without a known code, such as from a proxy. */

@@ -62,7 +62,10 @@ are not mounted as static files.
 | Route | Purpose |
 |---|---|
 | `GET /api/health` | Database connectivity |
-| `POST /api/session` | Create or reuse an anonymous session |
+| `POST /api/session` | Create or reuse a browser session; returns `{status, signed_in, username}` |
+| `GET /api/sign-in/google` | Start a Google sign-in (a browser navigation, answered with a redirect) |
+| `GET /api/sign-in/google/callback` | Finish a Google sign-in; Google redirects the browser here |
+| `POST /api/sign-out` | Play as the browser's anonymous player again (204) |
 | `GET /api/people` | Full catalogue of `{id, name}` suggestions, no target flags |
 | `GET /api/people/{person_id}/portrait` | Public original portrait by person ID |
 | `GET /api/puzzles/daily` | Today's puzzle and this player's persisted progress |
@@ -81,7 +84,7 @@ Puzzle, guess, and daily record routes require the session cookie. Session creat
 sets an opaque, HttpOnly, SameSite=Lax cookie scoped to `/api`, retained for one
 year. Only its SHA-256 hash is stored; no IP address is used as an identifier.
 Keep the cookie between requests and reloads. Clearing it loses access to that
-anonymous history; there is no account recovery or cross-device identity.
+anonymous history. A signed-in player's history comes back by signing in again.
 An invalid existing cookie returns 401; clear it before creating a new session.
 
 Cookies default to Secure. For local HTTP development only:
@@ -95,6 +98,29 @@ mapped to **`puzzles\public\` only**. Static asset serving is the reverse proxy'
 responsibility; this service does not mount the repository. Public manifests and
 guessable finer-level URLs are not a cheat-proof reveal boundary.
 Keep linked image credits accessible in the UI.
+
+## Sign-in with Google
+
+Signing in attaches a Google account to a player as its linked identity, so the
+player can be reached from any browser. `docs/adr/0001-sign-in-switches-player.md`
+has the rules: a new linked identity claims the browser's anonymous player and
+gives it a random username, a known one switches the browser to its player, and
+sign-out switches back to the browser's anonymous player. Signing in replaces
+the session cookie's token. Only Google's account ID (`sub`) is stored, no email
+or name.
+
+Set all three variables to turn sign-in on:
+
+- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from the Google OAuth client.
+- `PUBLIC_URL`, the address players open, such as `http://localhost:5173` for the
+  Vite dev server. Google must list `PUBLIC_URL` + `/api/sign-in/google/callback`
+  as an authorized redirect URI.
+
+With none of them set, the sign-in routes redirect to
+`/?sign_in_error=sign_in_unavailable`. With only some set, the API refuses to start.
+The sign-in routes never answer with JSON: every outcome is a redirect to `/`,
+with `?signed_in=new` after a first sign-in or `?sign_in_error=<code>` after a
+failure.
 
 Example request body (use a new UUID for every distinct guess):
 

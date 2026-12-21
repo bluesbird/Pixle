@@ -99,6 +99,28 @@ docker compose --env-file .env.production exec api python -m backend.manage conf
 Replace `YYYY-MM-DD` with an unassigned date. The puzzle ID above is the included
 Einstein example; other current IDs are listed in `puzzles/private/targets.json`.
 
+## Google sign-in
+
+Sign-in with Google stays off until all three of these are set in `.env.production`:
+
+```sh
+GOOGLE_CLIENT_ID=<client ID>.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=<client secret>
+PUBLIC_URL=https://pixle.duckdns.org
+```
+
+The client ID and secret come from the OAuth client in the Google Auth Platform.
+Its authorized redirect URIs must include `PUBLIC_URL` followed by
+`/api/sign-in/google/callback`, here
+`https://pixle.duckdns.org/api/sign-in/google/callback`. With none of the three
+set, the sign-in routes redirect to `/?sign_in_error=sign_in_unavailable`. With
+only some set, the API refuses to start. Recreate the API container after
+changing them:
+
+```sh
+docker compose --env-file .env.production up -d api
+```
+
 ## 5. Backup and restore runbook
 
 Create backup:

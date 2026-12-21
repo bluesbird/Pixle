@@ -62,6 +62,12 @@ class GameOutput(BaseModel):
     target_name: str | None = None
 
 
+class SessionOutput(BaseModel):
+    status: str
+    signed_in: bool
+    username: str | None  # The signed-in player's username; None while not signed in.
+
+
 class DailyRecordOutput(BaseModel):
     played: int
     won: int
