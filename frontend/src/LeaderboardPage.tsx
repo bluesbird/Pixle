@@ -12,7 +12,7 @@ export function LeaderboardPage({ play }: { play: GameState }) {
 
   return <main className="leaderboard-page">
     <h1>Leaderboard</h1>
-    <p className="muted">Signed-in players ranked by their total score from daily puzzles.</p>
+    {session?.signed_in && <p className="muted">Signed-in players ranked by their total score from daily puzzles.</p>}
     {!leaderboard && !error && <p role="status">Loading the leaderboard...</p>}
     {error && <div className="error-box" role="alert"><p>{error}</p></div>}
     {session && !session.signed_in && <p>

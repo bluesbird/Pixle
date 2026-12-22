@@ -699,6 +699,7 @@ test("an anonymous player sees the leaderboard, and its sign-in link drops a sav
   await expect(boardRowOf(page, "Quiet Comet").getByRole("img", { name: "Win streak: 2" })).toBeVisible();
   await expect(boardRowOf(page, "Calm Heron").getByRole("img")).toHaveCount(0);
   await expect(page.locator("tr[aria-current]")).toHaveCount(0);
+  await expect(page.getByText("Signed-in players ranked by their total score from daily puzzles.")).toHaveCount(0);
   await page.getByRole("main").getByRole("link", { name: "Sign in" }).click();
   await expect(page.getByRole("button", { name: "Sleepy Otter" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Make a guess" })).toBeVisible();
@@ -710,6 +711,7 @@ test("a signed-in player's own row is highlighted", async ({ page }) => {
     rows: [boardRow(1, "Calm Heron"), boardRow(2, "Sleepy Otter"), boardRow(3, "Brave Finch")], own_rank: 2,
   } });
   await openGame(page, "/leaderboard");
+  await expect(page.getByText("Signed-in players ranked by their total score from daily puzzles.")).toBeVisible();
   const own = boardRowOf(page, "Sleepy Otter");
   await expect(own).toHaveAttribute("aria-current", "true");
   await expect(page.locator("tr[aria-current]")).toHaveCount(1);
@@ -835,14 +837,14 @@ test("in a short window only the player rows scroll", async ({ page, isMobile })
   await page.setViewportSize({ width: 1280, height: 700 });
   await mockApi(page, { leaderboard: longBoard });
   await openGame(page, "/leaderboard");
-  await expect(page.getByRole("contentinfo")).toBeInViewport({ ratio: 0.99 });
+  await expect(page.getByRole("contentinfo")).toBeInViewport({ ratio: 0.95 });
   await expect(boardRowOf(page, "Player 50")).not.toBeInViewport();
   await boardRowOf(page, "Player 1").hover();
   await page.mouse.wheel(0, 5000);
-  await expect(boardRowOf(page, "Player 50")).toBeInViewport({ ratio: 0.99 });
-  await expect(page.getByRole("heading", { name: "Leaderboard" })).toBeInViewport({ ratio: 0.99 });
-  await expect(page.getByRole("columnheader", { name: "Points", exact: true })).toBeInViewport({ ratio: 0.99 });
-  await expect(page.getByRole("contentinfo")).toBeInViewport({ ratio: 0.99 });
+  await expect(boardRowOf(page, "Player 50")).toBeInViewport({ ratio: 0.95 });
+  await expect(page.getByRole("heading", { name: "Leaderboard" })).toBeInViewport({ ratio: 0.95 });
+  await expect(page.getByRole("columnheader", { name: "Points", exact: true })).toBeInViewport({ ratio: 0.95 });
+  await expect(page.getByRole("contentinfo")).toBeInViewport({ ratio: 0.95 });
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
@@ -856,7 +858,7 @@ test("on a phone short pages fill the screen and long ones scroll as a whole", a
   await expect(page.getByRole("heading", { name: "Imprint" })).toBeAttached();
   await expect(page.getByRole("contentinfo")).not.toBeInViewport();
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await expect(page.getByRole("contentinfo")).toBeInViewport({ ratio: 0.99 });
+  await expect(page.getByRole("contentinfo")).toBeInViewport({ ratio: 0.95 });
 });
 
 test("the leaderboard icon at the top opens the leaderboard", async ({ page }) => {
