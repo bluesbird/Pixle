@@ -27,6 +27,13 @@ export function LeaderboardPage({ play }: { play: GameState }) {
   </main>;
 }
 
+function AverageIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <circle cx="12" cy="12" r="7.5" />
+    <path d="M3.5 20.5l17-17" />
+  </svg>;
+}
+
 /** One row per ranked player. A gap row marks skipped ranks before an own row below the top 50. */
 function LeaderboardTable({ leaderboard: { rows, own_rank } }: { leaderboard: Leaderboard }) {
   return <table className="leaderboard">
@@ -35,9 +42,11 @@ function LeaderboardTable({ leaderboard: { rows, own_rank } }: { leaderboard: Le
         <th scope="col">Rank</th>
         <th scope="col" className="leaderboard-player">Player</th>
         <th scope="col">Points</th>
-        <th scope="col" className="leaderboard-detail">Played</th>
-        <th scope="col" className="leaderboard-detail">Win rate</th>
-        <th scope="col" className="leaderboard-detail">Avg. points</th>
+        <th scope="col" className="leaderboard-detail" aria-label="Games played" title="Games played">G</th>
+        <th scope="col" className="leaderboard-detail" aria-label="Win Rate" title="Win Rate">WR</th>
+        <th scope="col" className="leaderboard-detail" aria-label="Avg. points per game" title="Avg. points per game">
+          <AverageIcon />
+        </th>
       </tr>
     </thead>
     <tbody>

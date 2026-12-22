@@ -289,9 +289,9 @@ footer { border-top: 1px solid #d9d9cc; margin-top: 20px; padding: 14px 0 18px; 
 .leaderboard-page h1 { margin: 0 auto 8px; }
 .leaderboard-page > p { margin: 0 auto 16px; line-height: 1.6; }
 .leaderboard { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
-.leaderboard th, .leaderboard td { padding: 11px 8px; border-bottom: 1px solid #dbddcf; text-align: right; }
+.leaderboard th, .leaderboard td { padding: 11px 14px; border-bottom: 1px solid #dbddcf; text-align: right; }
 .leaderboard th { padding-top: 0; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #61695b; vertical-align: bottom; }
-.leaderboard th[title] { cursor: help; }
+.leaderboard th[title] { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
 .leaderboard th svg { display: block; width: 15px; height: 15px; margin-left: auto; fill: none; stroke: currentColor; stroke-width: 2.4; }
 .leaderboard th:first-child, .leaderboard td:first-child { padding-left: 10px; text-align: left; }
 .leaderboard th:last-child, .leaderboard td:last-child { padding-right: 10px; }
@@ -360,6 +360,7 @@ footer { border-top: 1px solid #d9d9cc; margin-top: 20px; padding: 14px 0 18px; 
   form > p { margin-bottom: 14px; }
   .guess-actions { margin-top: 8px; }
   footer { margin-top: 32px; flex-wrap: wrap; }
+  .leaderboard th, .leaderboard td { padding-inline: 8px; }
   .leaderboard-detail { display: none; }
   .play-panel .eyebrow-button { margin: 15px 0 10px; }
 }

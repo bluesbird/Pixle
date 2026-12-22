@@ -690,7 +690,7 @@ test("an anonymous player sees the leaderboard, and its sign-in link drops a sav
   await expect(page.getByRole("alert").filter({ hasText: "Connection interrupted" })).toBeVisible();
   await page.goto("/leaderboard");
   await expect(page.getByRole("heading", { name: "Leaderboard" })).toBeVisible();
-  for (const name of ["Win Rate", "Avg. points per game"]) {
+  for (const name of ["Games played", "Win Rate", "Avg. points per game"]) {
     await expect(page.getByRole("columnheader", { name, exact: true, includeHidden: true })).toHaveAttribute("title", name);
   }
   // 2 of 3 games won is a 67% win rate; 1000 points over 3 games are 333 on average.
