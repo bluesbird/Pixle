@@ -590,6 +590,30 @@ test("a signed-in player changes their username from the menu", async ({ page })
   await expect(field).toHaveCount(0);
 });
 
+test("a puzzle that loads late focuses the guess field but not over an open rename form", async ({ page, isMobile }) => {
+  test.skip(isMobile, "The guess field takes focus only where a keyboard is likely.");
+  await mockApi(page, { username: "Sleepy Otter" });
+  await openGame(page);
+  const guessField = page.getByRole("combobox", { name: "Your guess" });
+  await expect(guessField).toBeFocused();
+  let sendPuzzle = () => {};
+  const held = new Promise<void>((resolve) => { sendPuzzle = resolve; });
+  await page.route("**/api/puzzles/daily", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Account: Sleepy Otter" }).click();
+  await page.getByRole("button", { name: "Change username" }).click();
+  const field = page.getByRole("textbox", { name: "Username" });
+  await expect(field).toBeFocused();
+  sendPuzzle();
+  await expect(guessField).toBeVisible();
+  // The guess field takes focus in the frame after it appears.
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await expect(field).toBeFocused();
+});
+
 test("a refused username is explained and the form stays open", async ({ page }) => {
   await mockApi(page, { username: "Sleepy Otter" });
   await openGame(page);

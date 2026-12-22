@@ -39,8 +39,11 @@ export function GuessForm({ game, people, pending, disabled, busy, autoFocus, on
   const listVisible = open && !pending && query.trim().length > 0;
   const locked = disabled || pending !== null;
 
+  /** Focuses the input, unless the player is using something outside this form, such as the account menu. */
   function focusInput() {
-    if (shouldAutoFocus) input.current?.focus();
+    const focused = document.activeElement;
+    const elsewhere = focused && focused !== document.body && !input.current?.form?.contains(focused);
+    if (shouldAutoFocus && !elsewhere) input.current?.focus();
   }
 
   useEffect(() => {
