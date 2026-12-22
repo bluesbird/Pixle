@@ -159,6 +159,8 @@ Dependency: `google-auth[requests]` in `requirements-api.txt`.
 
 ## Step 6: Delete account and privacy text
 
+-[x] **Done**
+
 - `POST /api/me/delete` (signed-in only). No foreign key cascades, so it deletes explicitly, in this order:
   1. Scores
   2. Guesses

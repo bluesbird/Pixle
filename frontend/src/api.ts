@@ -187,6 +187,7 @@ export const gameApi = {
   startSession: () => request("/api/session", sessionSchema, {}),
   signOut: () => request("/api/sign-out", z.undefined(), {}),
   changeUsername: (username: string) => request("/api/me/username", sessionSchema, { username }),
+  deleteAccount: () => request("/api/me/delete", z.undefined(), {}),
   people: () => request("/api/people", peopleSchema),
   dailyRecord: () => request("/api/daily-record", dailyRecordSchema),
   leaderboard: () => request("/api/leaderboard", leaderboardSchema),

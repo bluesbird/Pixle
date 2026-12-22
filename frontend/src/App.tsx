@@ -49,7 +49,8 @@ export function App() {
         </div>
         {headerActions("masthead-utility")}
         <PlayerMenu session={play.session} welcome={play.welcome} onSignIn={play.prepareSignIn}
-          onSignOut={() => void play.signOut()} onChangeUsername={play.changeUsername} />
+          onSignOut={() => void play.signOut()} onDeleteAccount={() => void play.deleteAccount()}
+          onChangeUsername={play.changeUsername} />
       </div>
     </header>
     {page === "about" && <AboutPage />}
@@ -76,6 +77,7 @@ export function App() {
       <div className="footer-links">
         <a href="/leaderboard">Leaderboard</a>
         <a href="/about">About Pixle</a>
+        <a href="/about#privacy">Privacy</a>
       </div>
     </footer>
   </div>;

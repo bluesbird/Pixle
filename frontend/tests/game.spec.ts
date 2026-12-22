@@ -72,6 +72,7 @@ async function mockApi(page: Page, options: {
   const practiceId = "abcdef0123456789abcdef0123456789";
   let username = options.username ?? null;
   let signOuts = 0;
+  let deletes = 0;
   let dropped = false;
   let failDaily = false;
   let practiceExpired = false;
@@ -111,6 +112,11 @@ async function mockApi(page: Page, options: {
     }
     if (url.pathname === "/api/sign-out" && route.request().method() === "POST") {
       signOuts += 1;
+      username = null;
+      return route.fulfill({ status: 204 });
+    }
+    if (url.pathname === "/api/me/delete" && route.request().method() === "POST") {
+      deletes += 1;
       username = null;
       return route.fulfill({ status: 204 });
     }
@@ -199,6 +205,7 @@ async function mockApi(page: Page, options: {
   return {
     submissions, guesses: daily.guesses,
     signOuts: () => signOuts,
+    deletes: () => deletes,
     setFailDaily: (value: boolean) => { failDaily = value; },
     expirePractice: () => { practiceExpired = true; },
   };
@@ -521,6 +528,44 @@ test("a signed-in player sees their username and can sign out", async ({ page })
   expect(api.signOuts()).toBe(1);
 });
 
+test("a signed-in player deletes their account only after confirming", async ({ page }) => {
+  await page.clock.install();
+  const api = await mockApi(page, { username: "Sleepy Otter" });
+  await openGame(page);
+  const playerMenu = page.getByRole("button", { name: "Sleepy Otter" });
+  await playerMenu.click();
+  await expect(page.locator("#player-menu-list button")).toHaveText(["Change username", "Delete account", "Sign out"]);
+  await page.getByRole("button", { name: "Delete account" }).click();
+  await expect(page.getByText("Delete Sleepy Otter with all its games and daily record?")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(playerMenu).toHaveAttribute("aria-expanded", "false");
+  expect(api.deletes()).toBe(0);
+  await playerMenu.click();
+  await page.getByRole("button", { name: "Delete account" }).click();
+  const deleteButton = page.locator(".delete-panel .danger");
+  await expect(deleteButton).toHaveText("Delete (5)");
+  await expect(deleteButton).toBeDisabled();
+  await page.clock.runFor(4000);
+  await expect(deleteButton).toHaveText("Delete (1)");
+  await expect(deleteButton).toBeDisabled();
+  await page.clock.runFor(1000);
+  await expect(deleteButton).toHaveText("Delete");
+  await deleteButton.click();
+  await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/api/sign-in/google");
+  await expect(playerMenu).toHaveCount(0);
+  expect(api.deletes()).toBe(1);
+});
+
+test("the footer links to the privacy policy", async ({ page }) => {
+  await mockApi(page);
+  await openGame(page);
+  await page.getByRole("link", { name: "Privacy" }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/about" && url.hash === "#privacy");
+  await expect(page.getByRole("heading", { name: "Privacy" })).toBeInViewport();
+  await expect(page.getByText("choose Delete account")).toBeVisible();
+});
+
 test("a failed sign-in is explained and its code leaves the address", async ({ page }) => {
   await mockApi(page);
   await openGame(page, "/?sign_in_error=sign_in_failed");
@@ -598,6 +643,12 @@ test("a long username and its rename form fit a narrow screen", async ({ page })
   await page.getByRole("button", { name: "Change username" }).click();
   const form = await page.locator(".rename-form").boundingBox();
   expect(form && form.x >= 0 && form.x + form.width <= 360).toBe(true);
+  expect(await fitsWidth()).toBe(true);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "W".repeat(20) }).click();
+  await page.getByRole("button", { name: "Delete account" }).click();
+  const question = await page.locator(".delete-panel").boundingBox();
+  expect(question && question.x >= 0 && question.x + question.width <= 360).toBe(true);
   expect(await fitsWidth()).toBe(true);
 });
 

@@ -1,4 +1,5 @@
-"""Sign-in with Google and sign-out. docs/adr/0001-sign-in-switches-player.md explains the player rules."""
+"""Sign-in with Google, sign-out and deleting an account. docs/adr/0001-sign-in-switches-player.md explains the
+player rules."""
 
 import base64
 import hashlib
@@ -14,12 +15,14 @@ from fastapi.responses import RedirectResponse
 from google.auth.exceptions import GoogleAuthError
 from google.auth.transport.requests import Request as GoogleTransport
 from google.oauth2 import id_token
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 
-from backend.database import Game, LinkedIdentity, Player
+from backend.database import BrowserSession, Game, Guess, LinkedIdentity, Player, Score
 from backend.errors import ApiError, ErrorCode
-from backend.services import AppContext, browser_session, create_browser_session, set_session_cookie
+from backend.services import (
+    AppContext, browser_session, create_browser_session, set_session_cookie, signed_in_player,
+)
 from backend.usernames import assign_random_username
 
 
@@ -170,4 +173,18 @@ class SignInService:
     def sign_out(self, request: Request, session):
         """The browser plays as its anonymous player again. The token stays, since it now reaches less."""
         browser_session(session, request).signed_in_player_id = None
+        session.commit()
+
+    def delete_account(self, request: Request, session):
+        """Deletes the signed-in player with their games, linked identity and username. Every browser signed in as
+        them plays as its anonymous player again. The lock makes guesses and sign-ins of that player wait."""
+        deleted = signed_in_player(session, request, lock=True)
+        game_ids = select(Game.id).where(Game.player_id == deleted.id)
+        session.execute(delete(Score).where(Score.game_id.in_(game_ids)))
+        session.execute(delete(Guess).where(Guess.game_id.in_(game_ids)))
+        session.execute(delete(Game).where(Game.player_id == deleted.id))
+        session.execute(delete(LinkedIdentity).where(LinkedIdentity.player_id == deleted.id))
+        session.execute(update(BrowserSession).where(BrowserSession.signed_in_player_id == deleted.id)
+                        .values(signed_in_player_id=None))
+        session.delete(deleted)
         session.commit()

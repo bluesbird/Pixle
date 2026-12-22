@@ -3,15 +3,29 @@ export function AboutPage() {
     <h1>About Pixle</h1>
     <p className="about-lead">Pixle is a daily guessing game: recognise the famous face hidden in a photo mosaic.</p>
 
-    <section aria-labelledby="about-privacy-title">
+    <section id="privacy" aria-labelledby="about-privacy-title">
       <h2 id="about-privacy-title">Privacy</h2>
       <p>
-        Pixle has no accounts. To keep your progress and daily record, the server sets one
-        functional cookie with a random session ID and stores your guesses with it. Starting a
-        Google sign-in sets a second functional cookie for at most ten minutes, so that the sign-in
-        can only finish in the browser that started it. Your theme
-        preference stays in your browser. The server processes IP addresses, request paths and
-        timestamps to deliver the app and diagnose problems.
+        You can play without signing in. To keep your progress and daily record, the server sets one
+        functional cookie with a random session ID and stores your guesses with it. Nothing else ties
+        them to you, so clearing your cookies disconnects you from them for good.
+      </p>
+      <p>
+        Signing in with Google keeps your progress across browsers and puts you on the leaderboard.
+        Pixle stores only the ID Google gives your Google account, not your email address or name.
+        Starting a sign-in sets a second functional cookie for at most ten minutes, so that the
+        sign-in can only finish in the browser that started it. When you first sign in you get a
+        random username, which you can change in the menu under it. The leaderboard shows it publicly
+        with your results from daily puzzles.
+      </p>
+      <p>
+        To delete your account, open the menu under your username and choose Delete account. This
+        deletes your username, your games and daily record, and the link to your Google account right
+        away. The browser then plays without signing in again.
+      </p>
+      <p>
+        Your theme preference stays in your browser. The server processes IP addresses, request paths
+        and timestamps to deliver the app and diagnose problems.
       </p>
       <p>
         Visits are counted with self-hosted Umami. It sets no cookies and does not store your IP

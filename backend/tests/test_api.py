@@ -629,6 +629,43 @@ class ApiTests(unittest.TestCase):
         with TestClient(self.app) as anonymous:
             self.assertError(anonymous.post("/api/sign-out"), 401, "session_required")
 
+    def test_deleting_an_account_removes_the_player_and_every_browser_falls_back_to_its_anonymous_player(self):
+        self.sign_in("alice")
+        self.change_username("Quiet Comet")
+        self.play_daily(DAY, ["Adele", "Albert Einstein"])
+        self.play_daily(DAY + timedelta(days=1), ["Albert Einstein"])
+        with TestClient(self.app) as other:
+            other.post("/api/session")
+            self.guess("Rihanna", client=other, puzzle_date=self.today)
+            self.sign_in("alice", other)
+            self.assertEqual(self.leaderboard(other)["own_rank"], 1)
+
+            response = self.client.post("/api/me/delete")
+            self.assertEqual((response.status_code, response.headers.get("set-cookie")), (204, None))
+            for client, guessed in ((self.client, []), (other, ["Rihanna"])):
+                self.assertEqual(client.post("/api/session").json(),
+                                 {"status": "ready", "signed_in": False, "username": None})
+                self.assertEqual([guess["name"] for guess in client.get("/api/puzzles/daily").json()["guesses"]],
+                                 guessed)
+            self.assertEqual(self.leaderboard(other), {"rows": [], "own_rank": None})
+            self.assertError(other.post("/api/me/delete"), 403, "sign_in_required")
+        with Session(self.engine) as session:
+            # Only the second browser's anonymous game with its one guess is left.
+            self.assertEqual([session.scalar(select(func.count()).select_from(model))
+                              for model in (Game, Guess, Score, LinkedIdentity)], [1, 1, 0, 0])
+            self.assertIsNone(session.scalar(select(Player).where(Player.username_key == "quiet comet")))
+
+        self.assertRedirect(self.sign_in("alice"), "/?signed_in=new")
+        self.assertEqual(self.client.get("/api/daily-record").json()["played"], 0)
+        self.assertEqual(self.change_username("quiet comet").status_code, 200)
+
+    def test_only_a_signed_in_player_can_delete_an_account(self):
+        self.guess("Adele")
+        self.assertError(self.client.post("/api/me/delete"), 403, "sign_in_required")
+        self.assertEqual(self.client.get("/api/puzzles/daily").json()["guesses_used"], 1)
+        with TestClient(self.app) as no_session:
+            self.assertError(no_session.post("/api/me/delete"), 401, "session_required")
+
     def test_usernames_are_unique_ignoring_case(self):
         with Session(self.engine) as session, session.begin():
             session.add(Player(username="Sleepy Otter", username_key="sleepy otter"))

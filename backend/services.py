@@ -124,12 +124,12 @@ def player(session, request: Request, lock=False):
     return existing
 
 
-def signed_in_player(session, request: Request) -> Player:
+def signed_in_player(session, request: Request, lock=False) -> Player:
     """The player this browser is signed in as. An anonymous player gets SIGN_IN_REQUIRED."""
     signed_in_player_id = browser_session(session, request).signed_in_player_id
     if signed_in_player_id is None:
         raise ApiError(403, ErrorCode.SIGN_IN_REQUIRED, "Sign in first")
-    return session.get(Player, signed_in_player_id)
+    return session.get(Player, signed_in_player_id, with_for_update=lock)
 
 
 def set_session_cookie(context: AppContext, response: Response):

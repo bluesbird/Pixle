@@ -72,6 +72,7 @@ are not mounted as static files.
 | `GET /api/sign-in/google/callback` | Finish a Google sign-in; Google redirects the browser here |
 | `POST /api/sign-out` | Play as the browser's anonymous player again (204) |
 | `POST /api/me/username` | Change the signed-in player's username; returns `{status, signed_in, username}` |
+| `POST /api/me/delete` | Delete the signed-in player with their games, linked identity and username (204) |
 | `GET /api/people` | Full catalogue of `{id, name}` suggestions, no target flags |
 | `GET /api/people/{person_id}/portrait` | Public original portrait by person ID |
 | `GET /api/puzzles/daily` | Today's puzzle and this player's persisted progress |
@@ -120,6 +121,12 @@ A signed-in player can change their username with `POST /api/me/username`. The
 server trims and collapses spaces, then accepts 3 to 20 letters, digits and single
 spaces that are not on the blocklist in `backend/usernames.py` and that no other
 player has, ignoring case.
+
+`POST /api/me/delete` deletes the signed-in player: their games with guesses and
+scores, their linked identity and their username, which becomes free again.
+Every browser signed in as them plays as its anonymous player again. Signing in
+later with the same Google account claims that browser's anonymous player, as a
+first sign-in does.
 
 Set all three variables to turn sign-in on:
 

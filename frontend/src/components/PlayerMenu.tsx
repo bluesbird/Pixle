@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { errorMessage, type Session } from "../api";
 
-/** What the dropdown shows: nothing, the hint after a first sign-in, the menu, or the rename form. */
-type View = "closed" | "welcome" | "menu" | "rename";
+/** How long Delete stays disabled once the question is open, so that a hurried click cannot delete the account. */
+const DELETE_DELAY_SECONDS = 5;
+
+/** What the dropdown shows: nothing, the hint after a first sign-in, the menu, the rename form, or the question
+ * whether to delete the account. */
+type View = "closed" | "welcome" | "menu" | "rename" | "delete";
 
 type Props = {
   session: Session | null;
@@ -10,12 +14,13 @@ type Props = {
   welcome: boolean;
   onSignIn: () => void;
   onSignOut: () => void;
+  onDeleteAccount: () => void;
   onChangeUsername: (username: string) => Promise<void>;
 };
 
 /** Sign-in link at the far right of the masthead, or for a signed-in player a button with their username in the same
  * place that opens a dropdown. Closes on pick, Escape, or a click outside. */
-export function PlayerMenu({ session, welcome, onSignIn, onSignOut, onChangeUsername }: Props) {
+export function PlayerMenu({ session, welcome, onSignIn, onSignOut, onDeleteAccount, onChangeUsername }: Props) {
   const [view, setView] = useState<View>("closed");
   const open = view !== "closed";
   const root = useRef<HTMLDivElement>(null);
@@ -65,6 +70,7 @@ export function PlayerMenu({ session, welcome, onSignIn, onSignOut, onChangeUser
     </div>}
     {view === "menu" && <div className="practice-menu-list" id="player-menu-list">
       <button className="practice-option" type="button" onClick={() => setView("rename")}>Change username</button>
+      <button className="practice-option" type="button" onClick={() => setView("delete")}>Delete account</button>
       <button className="practice-option" type="button"
         onClick={() => {
           setView("closed");
@@ -73,6 +79,11 @@ export function PlayerMenu({ session, welcome, onSignIn, onSignOut, onChangeUser
         Sign out
       </button>
     </div>}
+    {view === "delete" && <DeleteQuestion username={session.username} onCancel={close}
+      onDelete={() => {
+        setView("closed");
+        onDeleteAccount();
+      }} />}
     {view === "rename" && <RenameForm username={session.username} onCancel={close}
       onSave={async (username) => {
         await onChangeUsername(username);
@@ -127,4 +138,31 @@ function RenameForm({ username, onSave, onCancel }: RenameFormProps) {
       <button className="primary" type="submit" disabled={saving}>Save</button>
     </div>
   </form>;
+}
+
+type DeleteQuestionProps = {
+  username: string;
+  onDelete: () => void;
+  onCancel: () => void;
+};
+
+/** Asks whether to delete the account. Delete counts down from DELETE_DELAY_SECONDS before it can be clicked. */
+function DeleteQuestion({ username, onDelete, onCancel }: DeleteQuestionProps) {
+  const [secondsLeft, setSecondsLeft] = useState(DELETE_DELAY_SECONDS);
+
+  useEffect(() => {
+    if (secondsLeft === 0) return;
+    const timer = setTimeout(() => setSecondsLeft(secondsLeft - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [secondsLeft]);
+
+  return <div className="practice-menu-list delete-panel" id="player-menu-list">
+    <p>Delete <strong>{username}</strong> with all its games and daily record? This cannot be undone.</p>
+    <div className="rename-actions">
+      <button type="button" autoFocus onClick={onCancel}>Cancel</button>
+      <button className="primary danger" type="button" disabled={secondsLeft > 0} onClick={onDelete}>
+        {secondsLeft > 0 ? `Delete (${secondsLeft})` : "Delete"}
+      </button>
+    </div>
+  </div>;
 }

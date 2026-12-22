@@ -37,6 +37,10 @@ def register_routes(app, session_dependency, daily_service, practice_service, si
     def set_username(body: UsernameInput, request: Request, session=Depends(session_dependency)):
         return change_username(session, request, body.username)
 
+    @app.post("/api/me/delete", status_code=204)
+    def delete_account(request: Request, session=Depends(session_dependency)):
+        sign_in_service.delete_account(request, session)
+
     @app.get("/api/people", response_model=list[PersonOutput])
     def people(session=Depends(session_dependency)):
         return daily_service.people(session)

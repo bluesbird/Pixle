@@ -5,12 +5,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="theme-color" content="#f5f2e9" />
-    <meta name="description" content="One face. Hundreds of familiar faces. Guess today's Pixle photo mosaic." />
+    <meta name="description" content="Pixle is a free daily guessing game: name the famous person hidden in a photo mosaic of hundreds of other faces, in five guesses." />
     <title>Pixle</title>
     <!-- Cookieless usage analytics (self-hosted Umami, served via vps-infra's Caddy). -->
     <script defer src="/insights/script.js" data-website-id="15f0f159-ba2d-4aa9-b374-d17e676df064" data-do-not-track="true" data-exclude-search="true"></script>
   </head>
   <body>
+    <noscript>
+      <main style="max-width: 640px; margin: 40px auto; padding: 0 20px; font-family: system-ui, sans-serif; line-height: 1.5">
+        <h1>Pixle</h1>
+        <p>
+          Pixle is a free daily guessing game. Every day one famous person is hidden in a photo mosaic
+          made of hundreds of other faces. Name them in five guesses: each wrong guess or skip shows the
+          mosaic in finer detail. Sign in with Google to keep your progress across browsers and to
+          appear on the leaderboard.
+        </p>
+        <p>Pixle needs JavaScript to play. <a href="/about">Privacy policy and imprint</a></p>
+      </main>
+    </noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

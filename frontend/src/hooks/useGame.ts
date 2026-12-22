@@ -142,11 +142,12 @@ export function useGame({ autoLoad }: { autoLoad: boolean }) {
     await load();
   }
 
-  /** Signs out, then reloads so that nothing of the signed-in player's games stays on screen. */
-  async function signOut() {
+  /** Signs out or deletes the account, then reloads so that nothing of the signed-in player's games stays on screen.
+   * The pending guess goes first, so it is never retried as the browser's anonymous player. */
+  async function leave(action: () => Promise<void>) {
     remember(null);
     try {
-      await gameApi.signOut();
+      await action();
       window.location.reload();
     } catch (failure) {
       setError(errorMessage(failure));
@@ -163,7 +164,9 @@ export function useGame({ autoLoad }: { autoLoad: boolean }) {
     clearError: () => setError(""),
     /** Drops the pending guess before the sign-in navigation, so it is never retried as another player. */
     prepareSignIn: () => remember(null),
-    submitGuess, retryPending, skip, startPractice, refresh, reloadDailyRecord, signOut, changeUsername,
+    submitGuess, retryPending, skip, startPractice, refresh, reloadDailyRecord, changeUsername,
+    signOut: () => leave(gameApi.signOut),
+    deleteAccount: () => leave(gameApi.deleteAccount),
   };
 }
 

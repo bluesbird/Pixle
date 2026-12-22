@@ -104,6 +104,10 @@ a { color: inherit; text-underline-offset: 4px; }
 .rename-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 .rename-actions button { min-height: 36px; padding: 8px 12px; font-size: 13px; font-weight: 600; }
 .rename-actions .primary { margin-top: 0; justify-content: center; }
+.delete-panel { width: min(260px, calc(100vw - 40px)); padding: 12px; }
+.delete-panel p { margin: 0; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.primary.danger { background: #9a4d34; border-color: #9a4d34; }
+.primary.danger:hover:not(:disabled) { background: #7f3d28; }
 .top-help-button {
   min-height: 36px;
   min-width: 36px;
@@ -418,6 +422,8 @@ footer { border-top: 1px solid #d9d9cc; margin-top: 20px; padding: 14px 0 18px; 
   border-color: #60728a;
 }
 :root[data-theme="dark"] .primary:hover:not(:disabled) { background: #53667c; }
+:root[data-theme="dark"] .primary.danger { color: #fffef9; background: #a5533a; border-color: #c06a4f; }
+:root[data-theme="dark"] .primary.danger:hover:not(:disabled) { background: #b55f44; }
 :root[data-theme="dark"] [role="listbox"] {
   background: #25282e;
   border-color: #484e58;
