@@ -1,6 +1,6 @@
 /** What Pixle is, its privacy text and its imprint. `error` says why the player's session or a sign-out failed. */
 export function AboutPage({ error }: { error: string }) {
-  return <main className="about-page">
+  return <main className="about-page" tabIndex={0}>
     {error && <div className="error-box" role="alert"><p>{error}</p></div>}
     <h1>About Pixle</h1>
     <p className="about-lead">Pixle is a daily guessing game: recognise the famous face hidden in a photo mosaic.</p>

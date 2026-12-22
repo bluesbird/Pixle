@@ -4,6 +4,7 @@
   background: #f5f2e9;
   color-scheme: light;
   --correct-color: #3d6947;
+  --hero-size: clamp(30px, 3.8vw, 44px);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -137,7 +138,7 @@ a { color: inherit; text-underline-offset: 4px; }
 .intro { padding: 14px 0 12px; }
 .intro-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .intro-utility { display: none; align-items: center; gap: 8px; }
-.eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 2px; color: #53644f; margin: 0 0 14px; text-transform: uppercase; }
+.eyebrow { font-size: 11px; line-height: 15px; font-weight: 700; letter-spacing: 2px; color: #53644f; margin: 0 0 14px; text-transform: uppercase; }
 .practice-mode-tag { color: #b56c3a; }
 .eyebrow-button {
   border: 0;
@@ -149,19 +150,19 @@ a { color: inherit; text-underline-offset: 4px; }
   width: fit-content;
   text-align: left;
 }
-.hero-title { margin: 0; font-size: clamp(30px, 3.8vw, 44px); line-height: 1.1; letter-spacing: -1.2px; color: #26372d; }
+.hero-title { margin: 0; font-size: var(--hero-size); line-height: 1.1; letter-spacing: -1.2px; color: #26372d; }
 .game-layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 44px; align-items: start; }
 .mosaic-card { border: 1px solid #d6d7ca; border-radius: 12px; overflow: hidden; background: #fffdf7; box-shadow: 0 8px 26px #30352807; }
 .mosaic-card.won { border-color: var(--correct-color); }
 .mosaic-card.lost { border-color: #9a4d34; }
 .card-heading, .mosaic-caption { padding: 15px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; }
-.card-heading { font-weight: 600; }
+.card-heading { font-weight: 600; line-height: 16px; }
 .live-tag { font-size: 9px; color: #65715e; letter-spacing: 1.6px; }
 .mosaic-frame { position: relative; aspect-ratio: 1; background: #e4e6d9; }
 .mosaic-frame img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .placeholder, .image-overlay { position: absolute; inset: 0; display: flex; gap: 10px; align-items: center; justify-content: center; flex-direction: column; padding: 20px; text-align: center; background: #e4e6d9ed; }
 .placeholder { background-image: linear-gradient(45deg, #d6dbcd 25%, transparent 25%, transparent 75%, #d6dbcd 75%), linear-gradient(45deg, #d6dbcd 25%, transparent 25%, transparent 75%, #d6dbcd 75%); background-size: 80px 80px; background-position: 0 0, 40px 40px; }
-.mosaic-caption { color: #61695a; font-size: 11px; }
+.mosaic-caption { color: #61695a; font-size: 11px; line-height: 15px; }
 .play-panel { padding-top: 10px; min-width: 0; display: flex; flex-direction: column; }
 .progress { display: flex; gap: 7px; margin: 14px 0 24px; }
 .progress span, .progress button { height: 5px; flex: 1; background: #daddcf; border-radius: 4px; }
@@ -246,6 +247,7 @@ h3 { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; margin: 0 
 .daily-record dl div { display: flex; flex-direction: column-reverse; align-items: center; gap: 4px; padding: 0 16px; }
 .daily-record dl div + div { border-left: 1px solid #d9ddce; }
 .daily-record dl div:first-child { padding-left: 0; }
+.daily-record dl div:last-child { padding-right: 0; }
 .daily-record dt { font-size: 11px; color: #6a7165; }
 .daily-record dd { margin: 0; font-size: 24px; font-weight: 650; }
 .win-streak { display: inline-flex; align-items: center; gap: 2px; letter-spacing: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -276,16 +278,18 @@ footer { border-top: 1px solid #d9d9cc; margin-top: 20px; padding: 14px 0 18px; 
 .footer-links { display: flex; gap: 16px; }
 .footer-links a { color: inherit; text-decoration: none; }
 .footer-links a:hover { text-decoration: underline; }
-.about-page { max-width: 680px; margin: 24px auto 0; line-height: 1.6; }
-.about-page h1 { margin: 0 0 8px; }
+.about-page { padding-top: 24px; line-height: 1.6; }
+.about-page > * { max-width: 680px; margin-inline: auto; }
+.about-page h1 { margin: 0 auto 8px; }
 .about-page h2 { margin: 28px 0 8px; font-size: 20px; }
-.about-page p { margin: 0 0 12px; }
+.about-page p { margin: 0 auto 12px; }
 .about-lead { opacity: .8; }
 .about-page a { color: inherit; }
-.leaderboard-page { max-width: 760px; margin: 24px auto 0; }
-.leaderboard-page h1 { margin: 0 0 8px; }
-.leaderboard-page > p { margin: 0 0 16px; line-height: 1.6; }
-.leaderboard { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.leaderboard-page { padding-top: 24px; }
+.leaderboard-page > * { width: 100%; max-width: 760px; margin-inline: auto; }
+.leaderboard-page h1 { margin: 0 auto 8px; }
+.leaderboard-page > p { margin: 0 auto 16px; line-height: 1.6; }
+.leaderboard { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
 .leaderboard th, .leaderboard td { padding: 11px 8px; border-bottom: 1px solid #dbddcf; text-align: right; }
 .leaderboard th { padding-top: 0; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #61695b; vertical-align: bottom; }
 .leaderboard th:first-child, .leaderboard td:first-child { padding-left: 10px; text-align: left; }
@@ -295,8 +299,29 @@ footer { border-top: 1px solid #d9d9cc; margin-top: 20px; padding: 14px 0 18px; 
 .leaderboard tr[aria-current="true"] td { background: #e3e8dc; }
 .leaderboard .win-streak { font-size: 13px; }
 .leaderboard-gap td { padding-top: 4px; padding-bottom: 4px; color: #7a8171; }
+/* Keeps the header from shifting sideways between pages that scroll and pages that do not. */
+@media (min-width: 761px) {
+  :root { scrollbar-gutter: stable; }
+}
+/* The leaderboard and about pages take the height the game page has before the first guess, or the window's height if
+ * that is less, so the header and footer stay in place and only the content between them scrolls. Smaller windows
+ * scroll the whole page instead. */
+@media (min-width: 761px) and (min-height: 600px) {
+  .framed { display: flex; flex-direction: column; max-height: 100vh; max-height: 100dvh; }
+  .page-frame { container-type: inline-size; display: flex; flex-direction: column; min-height: 0; }
+  /* The game page's <main>: 146px of labels and padding, the title, and the square mosaic, which is as wide as its
+   * column in .game-layout. */
+  .page-frame > main { flex: 0 1 calc(146px + 1.1 * var(--hero-size) + (100cqw - 44px) * 1.25 / 2.25); min-height: 0; }
+  .about-page, .leaderboard-scroll { overflow-y: auto; scrollbar-gutter: stable both-edges; }
+  .about-page, .leaderboard-page > .leaderboard-scroll { width: auto; max-width: none; margin-inline: -20px; }
+  .leaderboard-page { display: flex; flex-direction: column; }
+  .leaderboard-scroll { min-height: 0; }
+  .leaderboard { max-width: min(760px, 100cqw); margin: 0 auto; }
+  .leaderboard th { position: sticky; top: 0; background: #f5f2e9; }
+}
 @media (max-width: 760px) {
-  .shell { max-width: 550px; padding: 0 20px; }
+  .shell { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; max-width: 550px; padding: 0 20px; }
+  .shell > main, .page-frame { flex: 1 0 auto; }
   .masthead { align-items: center; flex-direction: row; gap: 8px; padding: 10px 0; }
   .masthead-actions { flex: 1; justify-content: flex-end; align-items: center; gap: 6px; min-width: 0; }
   .quick-actions { justify-content: flex-end; flex-wrap: nowrap; gap: 6px; min-width: 0; }
@@ -323,7 +348,6 @@ footer { border-top: 1px solid #d9d9cc; margin-top: 20px; padding: 14px 0 18px; 
   .daily-record dl div { padding: 0 12px; }
   .daily-record dl div + div { border-left: 1px solid #c8cebf; }
   .daily-record dl div:first-child { padding-left: 0; }
-  .daily-record dl div:last-child { padding-right: 0; }
   .howto-example { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .howto-modal { padding: 18px; }
   .howto-tip-row { display: block; }
@@ -384,8 +408,8 @@ footer { border-top: 1px solid #d9d9cc; margin-top: 20px; padding: 14px 0 18px; 
 :root[data-theme="dark"] .practice-option:hover:not(:disabled) { background: #343840; }
 :root[data-theme="dark"] .practice-option[aria-pressed="true"] { background: #3a3a36; }
 :root[data-theme="dark"] .rename-error { color: #e08e78; }
-:root[data-theme="dark"] .account-button { color: #f4f6fa; background: #46566b; border-color: #60728a; }
-:root[data-theme="dark"] .account-button:hover:not(:disabled) { background: #53667c; border-color: #60728a; }
+:root[data-theme="dark"] .account-button { color: #f4f6fa; background: #323d4b; border-color: #4a586a; }
+:root[data-theme="dark"] .account-button:hover:not(:disabled) { background: #3d4a5b; border-color: #56667a; }
 :root[data-theme="dark"] .account-button[aria-expanded="true"] { box-shadow: 0 0 0 3px #4a4e57; }
 :root[data-theme="dark"] .github-link { color: #e7e9ed; }
 :root[data-theme="dark"] .eyebrow,
@@ -450,7 +474,7 @@ footer { border-top: 1px solid #d9d9cc; margin-top: 20px; padding: 14px 0 18px; 
 :root[data-theme="dark"] .win-streak svg { fill: #f08a4b; }
 :root[data-theme="dark"] .leaderboard th,
 :root[data-theme="dark"] .leaderboard td { border-color: #3b4049; }
-:root[data-theme="dark"] .leaderboard th { color: #b6bdc9; }
+:root[data-theme="dark"] .leaderboard th { color: #b6bdc9; background: #191b20; }
 :root[data-theme="dark"] .leaderboard tr[aria-current="true"] td { background: #363d48; }
 :root[data-theme="dark"] .leaderboard-gap td { color: #aeb4bf; }
 :root[data-theme="dark"] .text-button,

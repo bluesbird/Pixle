@@ -794,19 +794,79 @@ test("the leaderboard starts one browser session and shows a changed username", 
   await expect(boardRowOf(page, "Quiet Comet")).toHaveAttribute("aria-current", "true");
 });
 
+/** Where the header's logo and the footer sit in the window. */
+function framePosition(page: Page) {
+  return page.evaluate(() => {
+    const logo = document.querySelector(".brand-logo")!.getBoundingClientRect();
+    const footer = document.querySelector("footer")!.getBoundingClientRect();
+    return { logoLeft: logo.left, logoTop: logo.top, footerTop: footer.top, footerBottom: footer.bottom };
+  });
+}
+
+const longBoard: MockLeaderboard = {
+  rows: Array.from({ length: 50 }, (_, index) => boardRow(index + 1, `Player ${index + 1}`)), own_rank: null,
+};
+
+test("the header and footer sit where the game page has them on every page", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Small windows scroll the whole page.");
+  await mockApi(page, { leaderboard: longBoard });
+  await openGame(page);
+  for (const width of [800, 1280]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto("/");
+    await expect(page.getByRole("img", { name: /detail level 1 of/i })).toBeVisible();
+    const game = await framePosition(page);
+    for (const path of ["/leaderboard", "/about"]) {
+      await page.goto(path);
+      await expect(path === "/about" ? page.getByRole("heading", { name: "Imprint" }) : page.getByRole("table")).toBeAttached();
+      const other = await framePosition(page);
+      for (const key of ["logoLeft", "logoTop", "footerTop", "footerBottom"] as const) {
+        expect(Math.abs(other[key] - game[key]), `${key} on ${path} at ${width}px`).toBeLessThanOrEqual(1);
+      }
+    }
+  }
+});
+
+test("in a short window only the player rows scroll", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Small windows scroll the whole page.");
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await mockApi(page, { leaderboard: longBoard });
+  await openGame(page, "/leaderboard");
+  await expect(page.getByRole("contentinfo")).toBeInViewport({ ratio: 0.99 });
+  await expect(boardRowOf(page, "Player 50")).not.toBeInViewport();
+  await boardRowOf(page, "Player 1").hover();
+  await page.mouse.wheel(0, 5000);
+  await expect(boardRowOf(page, "Player 50")).toBeInViewport({ ratio: 0.99 });
+  await expect(page.getByRole("heading", { name: "Leaderboard" })).toBeInViewport({ ratio: 0.99 });
+  await expect(page.getByRole("columnheader", { name: "Points", exact: true })).toBeInViewport({ ratio: 0.99 });
+  await expect(page.getByRole("contentinfo")).toBeInViewport({ ratio: 0.99 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test("on a phone short pages fill the screen and long ones scroll as a whole", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockApi(page);
+  await openGame(page, "/leaderboard");
+  await expect(page.getByText("No one is on the leaderboard yet.")).toBeVisible();
+  expect(Math.abs((await framePosition(page)).footerBottom - 844)).toBeLessThanOrEqual(1);
+  await page.goto("/about");
+  await expect(page.getByRole("heading", { name: "Imprint" })).toBeAttached();
+  await expect(page.getByRole("contentinfo")).not.toBeInViewport();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(page.getByRole("contentinfo")).toBeInViewport({ ratio: 0.99 });
+});
+
 test("the leaderboard icon at the top opens the leaderboard", async ({ page }) => {
   await mockApi(page);
   await openGame(page);
-  await page.getByRole("banner").or(page.getByRole("main")).getByRole("link", { name: "Leaderboard" }).click();
+  await page.getByRole("link", { name: "Leaderboard" }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/leaderboard");
   await expect(page.getByRole("heading", { name: "Leaderboard" })).toBeVisible();
 });
 
-test("the footer links to the leaderboard, which says when no one is on it yet", async ({ page }) => {
+test("the leaderboard says when no one is on it yet", async ({ page }) => {
   await mockApi(page);
-  await openGame(page);
-  await page.getByRole("contentinfo").getByRole("link", { name: "Leaderboard" }).click();
-  await expect(page).toHaveURL((url) => url.pathname === "/leaderboard");
+  await openGame(page, "/leaderboard");
   await expect(page.getByRole("heading", { name: "Leaderboard" })).toBeVisible();
   await expect(page.getByText("No one is on the leaderboard yet.")).toBeVisible();
   await expect(page.getByRole("table")).toHaveCount(0);

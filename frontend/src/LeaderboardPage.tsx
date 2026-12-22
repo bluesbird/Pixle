@@ -20,7 +20,9 @@ export function LeaderboardPage({ play }: { play: GameState }) {
     </p>}
     {session?.signed_in && leaderboard?.own_rank === null && <p>Play a daily puzzle to get ranked.</p>}
     {leaderboard && (leaderboard.rows.length > 0 ?
-      <LeaderboardTable leaderboard={leaderboard} /> :
+      <div className="leaderboard-scroll" role="region" aria-label="Ranked players" tabIndex={0}>
+        <LeaderboardTable leaderboard={leaderboard} />
+      </div> :
       <p>No one is on the leaderboard yet.</p>)}
   </main>;
 }

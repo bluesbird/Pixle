@@ -44,7 +44,7 @@ export function App() {
   const headerActions = (className: string) =>
     <HeaderActions className={className} darkMode={theme.darkMode} onToggleTheme={theme.toggle} onShowHelp={() => setShowHowTo(true)} />;
 
-  return <div className="shell">
+  return <div className={page === "game" ? "shell" : "shell framed"}>
     <header className="masthead">
       <a className="brand" href="/" aria-label="Pixle home">
         <img className="brand-logo" src="/pixle-logo.png" alt="" aria-hidden="true" />
@@ -60,8 +60,10 @@ export function App() {
           onChangeUsername={play.changeUsername} />
       </div>
     </header>
-    {page === "about" && <AboutPage error={play.error} />}
-    {page === "leaderboard" && <LeaderboardPage play={play} />}
+    {page !== "game" && <div className="page-frame">
+      {page === "about" && <AboutPage error={play.error} />}
+      {page === "leaderboard" && <LeaderboardPage play={play} />}
+    </div>}
     {page === "game" && <main>
       <section className="intro" aria-label="Daily photo mosaic">
         <div className="intro-row">
@@ -82,7 +84,6 @@ export function App() {
     <footer>
       <Countdown />
       <div className="footer-links">
-        <a href="/leaderboard">Leaderboard</a>
         <a href="/about">About Pixle</a>
         <a href="/about#privacy">Privacy</a>
       </div>
