@@ -275,9 +275,8 @@ footer { border-top: 1px solid #d9d9cc; margin-top: 20px; padding: 14px 0 18px; 
 .footer-countdown { font-variant-numeric: tabular-nums; }
 .footer-countdown b { font-weight: 700; }
 .countdown-unit { opacity: .65; margin-left: 1px; }
-.footer-links { display: flex; gap: 16px; }
-.footer-links a { color: inherit; text-decoration: none; }
-.footer-links a:hover { text-decoration: underline; }
+.footer-link { color: inherit; text-decoration: none; }
+.footer-link:hover { text-decoration: underline; }
 .about-page { padding-top: 24px; line-height: 1.6; }
 .about-page > * { max-width: 680px; margin-inline: auto; }
 .about-page h1 { margin: 0 auto 8px; }
@@ -292,6 +291,8 @@ footer { border-top: 1px solid #d9d9cc; margin-top: 20px; padding: 14px 0 18px; 
 .leaderboard { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
 .leaderboard th, .leaderboard td { padding: 11px 8px; border-bottom: 1px solid #dbddcf; text-align: right; }
 .leaderboard th { padding-top: 0; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #61695b; vertical-align: bottom; }
+.leaderboard th[title] { cursor: help; }
+.leaderboard th svg { display: block; width: 15px; height: 15px; margin-left: auto; fill: none; stroke: currentColor; stroke-width: 2.4; }
 .leaderboard th:first-child, .leaderboard td:first-child { padding-left: 10px; text-align: left; }
 .leaderboard th:last-child, .leaderboard td:last-child { padding-right: 10px; }
 .leaderboard .leaderboard-player { width: 100%; text-align: left; overflow-wrap: anywhere; }

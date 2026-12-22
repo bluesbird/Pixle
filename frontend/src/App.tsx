@@ -47,7 +47,7 @@ export function App() {
   return <div className={page === "game" ? "shell" : "shell framed"}>
     <header className="masthead">
       <a className="brand" href="/" aria-label="Pixle home">
-        <img className="brand-logo" src="/pixle-logo.png" alt="" aria-hidden="true" />
+        <img className="brand-logo" src="/pixle-logo.png" width={1542} height={583} alt="" aria-hidden="true" />
       </a>
       <div className="masthead-actions">
         <div className="quick-actions">
@@ -83,10 +83,7 @@ export function App() {
     {showHowTo && <HowToModal onClose={() => setShowHowTo(false)} />}
     <footer>
       <Countdown />
-      <div className="footer-links">
-        <a href="/about">About Pixle</a>
-        <a href="/about#privacy">Privacy</a>
-      </div>
+      <a className="footer-link" href="/about">About Pixle</a>
     </footer>
   </div>;
 }

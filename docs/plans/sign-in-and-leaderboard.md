@@ -172,7 +172,7 @@ Dependency: `google-auth[requests]` in `requirements-api.txt`.
   The browser falls back to its anonymous player. The username is free again.
 - Frontend: "Delete account" in the signed-in menu with a confirmation dialog, then the same clear-pending-and-reload as sign-out.
 - `AboutPage.tsx` privacy text: Google sign-in (only Google's account id is stored, no email or name), the public username on the leaderboard, how to delete an account, and that clearing cookies disconnects an anonymous player's data.
-- For Google's branding verification (see Open questions): a short description of what Pixle is that shows without JavaScript, in `frontend/index.html` (meta description and visible `<noscript>` text), and a "Privacy" link in the footer to `/about`.
+- For Google's branding verification (see Open questions): a short description of what Pixle is that shows without JavaScript, in `frontend/index.html` (meta description and visible `<noscript>` text), and an "About Pixle" link in the footer to `/about`.
 - Tests: after deletion, the data is gone, the username is free again, other browsers signed in as that player fall back to their anonymous players, and signing in with the same Google identity creates a fresh player.
 
 ## Open questions
@@ -181,7 +181,7 @@ Dependency: `google-auth[requests]` in `requirements-api.txt`.
 - **Google Cloud setup (manual):** done 2026-12-21. The OAuth client has the production and local callback URLs, the only scope is `openid`, and the app is published ("In production", external).
 - **Google branding verification (after step 6 ships):** sign-in works without it, but until Google verifies the branding, its consent screen shows the domain instead of the name "Pixle". The first check failed on two points:
   - *Home page not registered to you*: verify `pixle.duckdns.org` in Google Search Console (DNS TXT record through the DuckDNS update API, or an HTML file in `frontend/public/`), then wait 24 hours.
-  - *Purpose unclear*: the home page must say what Pixle is without running JavaScript, and link the privacy policy. Fixed in step 6: `frontend/index.html` has a meta description and visible `<noscript>` text that links `/about`, and the footer links `/about#privacy`.
+  - *Purpose unclear*: the home page must say what Pixle is without running JavaScript, and link the privacy policy. Fixed in step 6: `frontend/index.html` has a meta description and visible `<noscript>` text that links `/about`, and the footer links `/about` as "About Pixle".
 
   Then choose "I have fixed the issues" in the Google Auth Platform's verification centre.
 

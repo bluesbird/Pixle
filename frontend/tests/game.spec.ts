@@ -557,11 +557,11 @@ test("a signed-in player deletes their account only after confirming", async ({ 
   expect(api.deletes()).toBe(1);
 });
 
-test("the footer links to the privacy policy", async ({ page }) => {
+test("the footer links to the about page with the privacy policy", async ({ page }) => {
   await mockApi(page);
   await openGame(page);
-  await page.getByRole("link", { name: "Privacy" }).click();
-  await expect(page).toHaveURL((url) => url.pathname === "/about" && url.hash === "#privacy");
+  await page.getByRole("link", { name: "About Pixle" }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/about");
   await expect(page.getByRole("heading", { name: "Privacy" })).toBeInViewport();
   await expect(page.getByText("choose Delete account")).toBeVisible();
 });
@@ -690,6 +690,9 @@ test("an anonymous player sees the leaderboard, and its sign-in link drops a sav
   await expect(page.getByRole("alert").filter({ hasText: "Connection interrupted" })).toBeVisible();
   await page.goto("/leaderboard");
   await expect(page.getByRole("heading", { name: "Leaderboard" })).toBeVisible();
+  for (const name of ["Win Rate", "Avg. points per game"]) {
+    await expect(page.getByRole("columnheader", { name, exact: true, includeHidden: true })).toHaveAttribute("title", name);
+  }
   // 2 of 3 games won is a 67% win rate; 1000 points over 3 games are 333 on average.
   await expect(boardRowOf(page, "Quiet Comet").getByRole("cell", { includeHidden: true }))
     .toHaveText(["1", "Quiet Comet · 2", "1000", "3", "67%", "333"]);
