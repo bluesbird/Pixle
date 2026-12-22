@@ -181,6 +181,20 @@ Dependency: `google-auth[requests]` in `requirements-api.txt`.
 - **Google Cloud setup (manual):** done 2026-12-21. The OAuth client has the production and local callback URLs, the only scope is `openid`, and the app is published ("In production", external).
 - **Google branding verification (after step 6 ships):** sign-in works without it, but until Google verifies the branding, its consent screen shows the domain instead of the name "Pixle". The first check failed on two points:
   - *Home page not registered to you*: verify `pixle.duckdns.org` in Google Search Console (DNS TXT record through the DuckDNS update API, or an HTML file in `frontend/public/`), then wait 24 hours.
-  - *Purpose unclear*: the home page must say what Pixle is without running JavaScript, and link the privacy policy. Add a short description to `frontend/index.html` (meta description and visible `<noscript>` text) and a "Privacy" link in the footer. The privacy text itself comes with step 6.
+  - *Purpose unclear*: the home page must say what Pixle is without running JavaScript, and link the privacy policy. Fixed in step 6: `frontend/index.html` has a meta description and visible `<noscript>` text that links `/about`, and the footer links `/about#privacy`.
 
   Then choose "I have fixed the issues" in the Google Auth Platform's verification centre.
+
+## Remaining work
+
+All six steps are committed on `main`, but none is deployed yet: on 2026-12-22 `main` was 10 commits ahead of `origin/main`. In this order:
+
+- [x] **Done** 2026-12-22. **Local check with a real Google sign-in.** Run the API with `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `PUBLIC_URL=http://localhost:5173`, against a copy of the dev database. Sign in, sign out, and sign in from a second browser. Change the username and look at the leaderboard. Delete the account (Delete unlocks after a 5-second countdown), check that the second browser falls back to its anonymous player, then sign in with the same Google account and get a fresh player.
+- [ ] **Back up the production database** with `deploy/backup-db.sh` before the push. The API container runs `migrate` at startup, and `0004` rewrites every player ID and moves the cookie tokens into `sessions`.
+- [ ] **Set the Google configuration in `.env.production`:** `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `PUBLIC_URL=https://pixle.duckdns.org`, as `DEPLOYMENT.md` describes. Without all three, sign-in stays off.
+- [ ] **Push `main` to deploy.**
+- [ ] **Check on production.** A browser that played before the deploy still sees its games and daily record. Then repeat the local check with a real Google account.
+- [ ] **Google branding verification.** Verify `pixle.duckdns.org` in Google Search Console, wait 24 hours, then choose "I have fixed the issues" in the Google Auth Platform's verification centre (see Open questions).
+  - Risk: the privacy text on `/about` renders only with JavaScript. If the check flags the privacy policy again, add a static privacy page that works without JavaScript and link it from the `<noscript>` text.
+
+Out of scope here and planned for later: the Android app (see Open questions), and week and month periods for the leaderboard (`private_docs/TODO.md` T4).
