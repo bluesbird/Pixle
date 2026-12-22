@@ -5,9 +5,12 @@ type Props = {
   onShowHelp: () => void;
 };
 
-/** Theme toggle, help and GitHub link. Rendered in the masthead on desktop and the intro on mobile. */
+/** Leaderboard link, theme toggle, help and GitHub link. Rendered in the masthead on desktop and the intro on mobile. */
 export function HeaderActions({ className, darkMode, onToggleTheme, onShowHelp }: Props) {
   return <div className={className}>
+    <a className="top-help-button leaderboard-link" href="/leaderboard" aria-label="Leaderboard" title="Leaderboard">
+      <LeaderboardIcon />
+    </a>
     <button className="top-help-button theme-toggle" type="button" onClick={onToggleTheme}
       aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
       aria-pressed={darkMode}>
@@ -20,6 +23,12 @@ export function HeaderActions({ className, darkMode, onToggleTheme, onShowHelp }
       <GitHubIcon />
     </a>
   </div>;
+}
+
+function LeaderboardIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <path d="M9 20.5v-16a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v16M9 9.5H4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-7a1 1 0 0 0-1-1h-5" />
+  </svg>;
 }
 
 function SunIcon() {

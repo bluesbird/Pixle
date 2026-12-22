@@ -230,8 +230,7 @@ async function openGame(page: Page, path = "/") {
 }
 
 function winStreak(page: Page) {
-  return page.getByRole("region", { name: "Your daily record" }).locator("div")
-    .filter({ has: page.getByText("Win streak", { exact: true }) }).getByRole("definition");
+  return page.getByRole("region", { name: "Your daily record" }).getByRole("img", { name: /^Win streak/ });
 }
 
 test("keyboard suggestions, reveals, completion, and reload", async ({ page }) => {
@@ -303,7 +302,8 @@ test("five misses end the game and disable further guesses", async ({ page }) =>
   await expect(page.getByText("Albert Einstein", { exact: true })).toBeVisible();
   await expect(page.getByRole("combobox")).toHaveCount(0);
   await expect(page.locator(".result .score")).toHaveText("0");
-  await expect(winStreak(page)).toHaveText("0");
+  await expect(page.getByRole("definition")).toHaveText(["1", "0", "0"]);
+  await expect(winStreak(page)).toHaveCount(0);
 });
 
 test("empty daily puzzle offers a clear retry without invented game state", async ({ page }) => {
@@ -653,13 +653,13 @@ test("a long username and its rename form fit a narrow screen", async ({ page })
 });
 
 function boardRowOf(page: Page, username: string) {
-  return page.getByRole("row").filter({ has: page.getByRole("cell", { name: username, exact: true }) });
+  return page.getByRole("row").filter({ has: page.getByText(username, { exact: true }) });
 }
 
 test("an anonymous player sees the leaderboard, and its sign-in link drops a saved guess", async ({ page }) => {
   await mockApi(page, { commitAndDrop: true, leaderboard: { rows: [
     { rank: 1, username: "Quiet Comet", played: 3, won: 2, total_score: 1000, win_streak: 2 },
-    boardRow(2, "Calm Heron"),
+    { ...boardRow(2, "Calm Heron"), win_streak: 0 },
   ], own_rank: null } });
   await openGame(page);
   await guess(page, "Adele");
@@ -668,9 +668,11 @@ test("an anonymous player sees the leaderboard, and its sign-in link drops a sav
   await expect(page.getByRole("heading", { name: "Leaderboard" })).toBeVisible();
   // 2 of 3 games won is a 67% win rate; 1000 points over 3 games are 333 on average.
   await expect(boardRowOf(page, "Quiet Comet").getByRole("cell", { includeHidden: true }))
-    .toHaveText(["1", "Quiet Comet", "1000", "3", "67%", "333", "2"]);
+    .toHaveText(["1", "Quiet Comet · 2", "1000", "3", "67%", "333"]);
+  await expect(boardRowOf(page, "Quiet Comet").getByRole("img", { name: "Win streak: 2" })).toBeVisible();
+  await expect(boardRowOf(page, "Calm Heron").getByRole("img")).toHaveCount(0);
   await expect(page.locator("tr[aria-current]")).toHaveCount(0);
-  await page.getByRole("link", { name: "Sign in" }).click();
+  await page.getByRole("main").getByRole("link", { name: "Sign in" }).click();
   await expect(page.getByRole("button", { name: "Sleepy Otter" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Make a guess" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Retry pending guess" })).toHaveCount(0);
@@ -712,10 +714,74 @@ test("a signed-in player without a finished daily game is told how to get ranked
   await expect(page.getByRole("link", { name: "Sign in" })).toHaveCount(0);
 });
 
+for (const path of ["/leaderboard", "/about"]) {
+  test(`a signed-in player can sign out on ${path}`, async ({ page }) => {
+    const api = await mockApi(page, { username: "Sleepy Otter" });
+    await openGame(page, path);
+    await page.getByRole("button", { name: "Account: Sleepy Otter" }).click();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" })).toBeVisible();
+    await expect(page).toHaveURL((url) => url.pathname === path);
+    expect(api.signOuts()).toBe(1);
+  });
+
+  test(`a failed session is explained on ${path}`, async ({ page }) => {
+    await mockApi(page);
+    await page.route("**/api/session", (route) => route.fulfill({ status: 503, json: { detail: "Unavailable" } }));
+    await openGame(page, path);
+    await expect(page.locator(".error-box[role='alert']")).toBeVisible();
+    await expect(page.getByText("Loading the leaderboard...")).toHaveCount(0);
+  });
+}
+
+for (const { path, name } of [
+  { path: "/leaderboard", name: "Pixelated" },
+  { path: "/about", name: "Mosaic" },
+] as const) {
+  test(`${name} practice picked on ${path} starts on the game page once`, async ({ page }) => {
+    await mockApi(page);
+    await openGame(page, path);
+    await startPractice(page, name);
+    await expect(page.getByText("Practice mode (unscored)")).toBeVisible();
+    await expect(page).toHaveURL((url) => url.pathname === "/" && url.search === "");
+    await page.getByRole("button", { name: "Practice", exact: true }).click();
+    await expect(page.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.reload();
+    await expect(page.getByText("DAILY / UTC")).toBeVisible();
+    await expect(page.getByText("Practice mode (unscored)")).toHaveCount(0);
+    await page.goBack();
+    await expect(page).toHaveURL((url) => url.pathname === path);
+  });
+}
+
+test("the leaderboard starts one browser session and shows a changed username", async ({ page }) => {
+  const own = boardRow(1, "Sleepy Otter");
+  await mockApi(page, { username: "Sleepy Otter", leaderboard: { rows: [own], own_rank: 1 } });
+  let sessions = 0;
+  page.on("request", (request) => { if (new URL(request.url()).pathname === "/api/session") sessions += 1; });
+  await openGame(page, "/leaderboard");
+  await expect(boardRowOf(page, "Sleepy Otter")).toBeVisible();
+  expect(sessions).toBe(1);
+  await page.getByRole("button", { name: "Account: Sleepy Otter" }).click();
+  await page.getByRole("button", { name: "Change username" }).click();
+  await page.getByRole("textbox", { name: "Username" }).fill("Quiet Comet");
+  own.username = "Quiet Comet";
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(boardRowOf(page, "Quiet Comet")).toHaveAttribute("aria-current", "true");
+});
+
+test("the leaderboard icon at the top opens the leaderboard", async ({ page }) => {
+  await mockApi(page);
+  await openGame(page);
+  await page.getByRole("banner").or(page.getByRole("main")).getByRole("link", { name: "Leaderboard" }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/leaderboard");
+  await expect(page.getByRole("heading", { name: "Leaderboard" })).toBeVisible();
+});
+
 test("the footer links to the leaderboard, which says when no one is on it yet", async ({ page }) => {
   await mockApi(page);
   await openGame(page);
-  await page.getByRole("link", { name: "Leaderboard" }).click();
+  await page.getByRole("contentinfo").getByRole("link", { name: "Leaderboard" }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/leaderboard");
   await expect(page.getByRole("heading", { name: "Leaderboard" })).toBeVisible();
   await expect(page.getByText("No one is on the leaderboard yet.")).toBeVisible();
@@ -727,7 +793,7 @@ test("the leaderboard fits a narrow screen with a long username", async ({ page 
   const username = "W".repeat(20);
   await mockApi(page, { username, leaderboard: { rows: [boardRow(1, username), boardRow(2, "Calm Heron")], own_rank: 1 } });
   await openGame(page, "/leaderboard");
-  const cell = page.getByRole("cell", { name: username });
+  const cell = page.getByRole("cell").filter({ hasText: username });
   await expect(cell).toBeVisible();
   expect(await cell.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

@@ -1,18 +1,22 @@
 import { Fragment } from "react";
 import type { Leaderboard } from "./api";
+import { WinStreak } from "./components/WinStreak";
+import type { GameState } from "./hooks/useGame";
 import { useLeaderboard } from "./hooks/useLeaderboard";
 
 /** The leaderboard, with a sign-in link for an anonymous player and a hint for a signed-in player not yet ranked. */
-export function LeaderboardPage({ onSignIn }: { onSignIn: () => void }) {
-  const { session, leaderboard, loading, error } = useLeaderboard();
+export function LeaderboardPage({ play }: { play: GameState }) {
+  const { session } = play;
+  const { leaderboard, error: leaderboardError } = useLeaderboard(session);
+  const error = play.error || leaderboardError;
 
   return <main className="leaderboard-page">
     <h1>Leaderboard</h1>
     <p className="muted">Signed-in players ranked by their total score from daily puzzles.</p>
-    {loading && <p role="status">Loading the leaderboard...</p>}
+    {!leaderboard && !error && <p role="status">Loading the leaderboard...</p>}
     {error && <div className="error-box" role="alert"><p>{error}</p></div>}
     {session && !session.signed_in && <p>
-      <a href="/api/sign-in/google" onClick={onSignIn}>Sign in</a> to put your daily games on the leaderboard.
+      <a href="/api/sign-in/google" onClick={play.prepareSignIn}>Sign in</a> to put your daily games on the leaderboard.
     </p>}
     {session?.signed_in && leaderboard?.own_rank === null && <p>Play a daily puzzle to get ranked.</p>}
     {leaderboard && (leaderboard.rows.length > 0 ?
@@ -32,20 +36,18 @@ function LeaderboardTable({ leaderboard: { rows, own_rank } }: { leaderboard: Le
         <th scope="col" className="leaderboard-detail">Played</th>
         <th scope="col" className="leaderboard-detail">Win rate</th>
         <th scope="col" className="leaderboard-detail">Avg. points</th>
-        <th scope="col">Win streak</th>
       </tr>
     </thead>
     <tbody>
       {rows.map((row, index) => <Fragment key={row.rank}>
-        {index > 0 && row.rank > rows[index - 1].rank + 1 && <tr className="leaderboard-gap"><td colSpan={7}>…</td></tr>}
+        {index > 0 && row.rank > rows[index - 1].rank + 1 && <tr className="leaderboard-gap"><td colSpan={6}>…</td></tr>}
         <tr aria-current={row.rank === own_rank || undefined}>
           <td>{row.rank}</td>
-          <td className="leaderboard-player">{row.username}</td>
+          <td className="leaderboard-player"><span>{row.username}</span><WinStreak count={row.win_streak} /></td>
           <td>{row.total_score}</td>
           <td className="leaderboard-detail">{row.played}</td>
           <td className="leaderboard-detail">{Math.round(row.won / row.played * 100)}%</td>
           <td className="leaderboard-detail">{Math.round(row.total_score / row.played)}</td>
-          <td>{row.win_streak}</td>
         </tr>
       </Fragment>)}
     </tbody>

@@ -1,5 +1,7 @@
-export function AboutPage() {
+/** What Pixle is, its privacy text and its imprint. `error` says why the player's session or a sign-out failed. */
+export function AboutPage({ error }: { error: string }) {
   return <main className="about-page">
+    {error && <div className="error-box" role="alert"><p>{error}</p></div>}
     <h1>About Pixle</h1>
     <p className="about-lead">Pixle is a daily guessing game: recognise the famous face hidden in a photo mosaic.</p>
 
@@ -7,8 +9,9 @@ export function AboutPage() {
       <h2 id="about-privacy-title">Privacy</h2>
       <p>
         You can play without signing in. To keep your progress and daily record, the server sets one
-        functional cookie with a random session ID and stores your guesses with it. Nothing else ties
-        them to you, so clearing your cookies disconnects you from them for good.
+        functional cookie with a random session ID when you first open any page of Pixle, and stores
+        your guesses with it. Nothing else ties them to you, so clearing your cookies disconnects you
+        from them for good.
       </p>
       <p>
         Signing in with Google keeps your progress across browsers and puts you on the leaderboard.

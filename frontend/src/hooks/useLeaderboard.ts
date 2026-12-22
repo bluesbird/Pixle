@@ -1,23 +1,23 @@
 import { useEffect, useState } from "react";
 import { errorMessage, gameApi, type Leaderboard, type Session } from "../api";
 
-/** Loads the leaderboard and whether the player looking at it is signed in. */
-export function useLeaderboard() {
-  const [session, setSession] = useState<Session | null>(null);
+/** Loads the leaderboard once there is a browser session, which its request needs, and again when the session changes,
+ * so that a new username shows in the player's own row. */
+export function useLeaderboard(session: Session | null) {
   const [leaderboard, setLeaderboard] = useState<Leaderboard | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (!session) return;
     void (async () => {
       try {
-        // A first-time visitor gets their browser session here, which the leaderboard request needs.
-        setSession(await gameApi.startSession());
         setLeaderboard(await gameApi.leaderboard());
+        setError("");
       } catch (failure) {
         setError(errorMessage(failure));
       }
     })();
-  }, []);
+  }, [session]);
 
-  return { session, leaderboard, loading: leaderboard === null && !error, error };
+  return { leaderboard, error };
 }

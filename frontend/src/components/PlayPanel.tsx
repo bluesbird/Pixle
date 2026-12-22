@@ -3,6 +3,7 @@ import type { DailyRecord, Game } from "../api";
 import { gameKey, isFinished, practiceKind, type Preview } from "../game";
 import type { GameState } from "../hooks/useGame";
 import { GuessForm } from "./GuessForm";
+import { WinStreak } from "./WinStreak";
 
 type Props = {
   play: GameState;
@@ -98,13 +99,12 @@ function GuessHistory({ guesses }: { guesses: Game["guesses"] }) {
 
 function DailyRecordCard({ record, error, onRetry }: { record: DailyRecord | null; error: string; onRetry: () => Promise<void> }) {
   return <section className="daily-record" aria-label="Your daily record">
-    <h3>Your daily record</h3>
+    <h3>Your daily record{record && <WinStreak count={record.win_streak} />}</h3>
     {record ?
       <dl>
         <div><dt>Played</dt><dd>{record.played}</dd></div>
         <div><dt>Won</dt><dd>{record.won}</dd></div>
         <div><dt>Points</dt><dd>{record.total_score}</dd></div>
-        <div><dt>Win streak</dt><dd>{record.win_streak}</dd></div>
       </dl> :
       !error && <p className="muted">Your daily record loads with your puzzle.</p>}
     {error && <div role="alert"><p>{error}</p><button className="text-button" onClick={() => void onRetry()}>Retry daily record</button></div>}

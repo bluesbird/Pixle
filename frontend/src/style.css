@@ -123,8 +123,8 @@ a { color: inherit; text-underline-offset: 4px; }
   box-shadow: 0 1px 0 #ffffffcc inset;
 }
 .top-help-button:hover:not(:disabled) { background: #eef3e8; border-color: #b7c1ab; }
-.theme-toggle { display: inline-flex; align-items: center; justify-content: center; }
-.theme-toggle svg { display: block; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.theme-toggle, .leaderboard-link { display: inline-flex; align-items: center; justify-content: center; }
+.theme-toggle svg, .leaderboard-link svg { display: block; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .github-link {
   display: inline-flex;
   align-items: center;
@@ -248,6 +248,8 @@ h3 { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; margin: 0 
 .daily-record dl div:first-child { padding-left: 0; }
 .daily-record dt { font-size: 11px; color: #6a7165; }
 .daily-record dd { margin: 0; font-size: 24px; font-weight: 650; }
+.win-streak { display: inline-flex; align-items: center; gap: 2px; letter-spacing: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.win-streak svg { width: 1.15em; height: 1.15em; fill: #d9682b; }
 .error-box { background: #f6e5dc; border: 1px solid #d7ad95; padding: 12px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 15px; }
 .error-box p { margin: 0 0 5px; }
 .text-button { border: 0; background: none; padding: 7px 0; text-decoration: underline; font-size: 13px; }
@@ -291,6 +293,7 @@ footer { border-top: 1px solid #d9d9cc; margin-top: 20px; padding: 14px 0 18px; 
 .leaderboard .leaderboard-player { width: 100%; text-align: left; overflow-wrap: anywhere; }
 .leaderboard td.leaderboard-player { font-weight: 600; }
 .leaderboard tr[aria-current="true"] td { background: #e3e8dc; }
+.leaderboard .win-streak { font-size: 13px; }
 .leaderboard-gap td { padding-top: 4px; padding-bottom: 4px; color: #7a8171; }
 @media (max-width: 760px) {
   .shell { max-width: 550px; padding: 0 20px; }
@@ -303,6 +306,7 @@ footer { border-top: 1px solid #d9d9cc; margin-top: 20px; padding: 14px 0 18px; 
   .account { margin-left: 0; }
   .account-button { max-width: 120px; }
   .intro-row { margin-bottom: 8px; }
+  .intro-row .eyebrow { letter-spacing: 1px; }
   .intro-utility { display: inline-flex; }
   .brand-logo { width: 100px; }
   .intro { padding: 10px 0 10px; }
@@ -443,6 +447,7 @@ footer { border-top: 1px solid #d9d9cc; margin-top: 20px; padding: 14px 0 18px; 
 :root[data-theme="dark"] .howto-example img { border-color: #444b56; }
 :root[data-theme="dark"] .howto-tip { color: #e2bd82; }
 :root[data-theme="dark"] .daily-record dl div + div { border-color: #3b3f47; }
+:root[data-theme="dark"] .win-streak svg { fill: #f08a4b; }
 :root[data-theme="dark"] .leaderboard th,
 :root[data-theme="dark"] .leaderboard td { border-color: #3b4049; }
 :root[data-theme="dark"] .leaderboard th { color: #b6bdc9; }

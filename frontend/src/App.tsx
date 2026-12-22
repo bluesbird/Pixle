@@ -8,6 +8,7 @@ import { MosaicCard } from "./components/MosaicCard";
 import { PlayerMenu } from "./components/PlayerMenu";
 import { PlayPanel } from "./components/PlayPanel";
 import { PracticeMenu } from "./components/PracticeMenu";
+import type { PracticeKind } from "./api";
 import { gameKey, isFinished, practiceKind, type Preview } from "./game";
 import { useGame } from "./hooks/useGame";
 import { useSyncedHeight } from "./hooks/useSyncedHeight";
@@ -18,7 +19,7 @@ const page = PAGES[window.location.pathname] ?? "game";
 
 export function App() {
   const theme = useTheme();
-  const play = useGame({ autoLoad: page === "game" });
+  const play = useGame({ loadGame: page === "game" });
   const { game } = play;
   const [picked, setPicked] = useState<{ key: string; preview: Preview } | null>(null);
   const [showHowTo, setShowHowTo] = useState(false);
@@ -34,6 +35,12 @@ export function App() {
     if (markHowToSeen()) setShowHowTo(true);
   }, []);
 
+  /** Starts a practice game here, or opens the game page to start it there. */
+  function startPractice(kind: PracticeKind) {
+    if (page === "game") void play.startPractice(kind);
+    else window.location.assign(`/?practice=${kind}`);
+  }
+
   const headerActions = (className: string) =>
     <HeaderActions className={className} darkMode={theme.darkMode} onToggleTheme={theme.toggle} onShowHelp={() => setShowHowTo(true)} />;
 
@@ -45,7 +52,7 @@ export function App() {
       <div className="masthead-actions">
         <div className="quick-actions">
           <PracticeMenu active={activePractice} disabled={play.busy || play.loading}
-            onStart={(kind) => void play.startPractice(kind)} />
+            onStart={startPractice} />
         </div>
         {headerActions("masthead-utility")}
         <PlayerMenu session={play.session} welcome={play.welcome} onSignIn={play.prepareSignIn}
@@ -53,8 +60,8 @@ export function App() {
           onChangeUsername={play.changeUsername} />
       </div>
     </header>
-    {page === "about" && <AboutPage />}
-    {page === "leaderboard" && <LeaderboardPage onSignIn={play.prepareSignIn} />}
+    {page === "about" && <AboutPage error={play.error} />}
+    {page === "leaderboard" && <LeaderboardPage play={play} />}
     {page === "game" && <main>
       <section className="intro" aria-label="Daily photo mosaic">
         <div className="intro-row">

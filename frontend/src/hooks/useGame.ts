@@ -9,15 +9,16 @@ import { usePendingSubmission } from "./usePendingSubmission";
 /** Status codes after which a saved guess can never succeed and is dropped, e.g. an expired practice game (404). */
 const FINAL_FAILURES = [401, 404, 409, 422];
 
-/** Loads the current game and the player's daily record, and plays guesses against the API. */
-export function useGame({ autoLoad }: { autoLoad: boolean }) {
+/** Loads the browser session and, if `loadGame`, the current game and the player's daily record. Plays guesses against
+ * the API. */
+export function useGame({ loadGame }: { loadGame: boolean }) {
   const [session, setSession] = useState<Session | null>(null);
   const [welcome, setWelcome] = useState(false);
   const [game, setGame] = useState<Game | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
   const [dailyRecord, setDailyRecord] = useState<DailyRecord | null>(null);
   const [dailyRecordError, setDailyRecordError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(loadGame);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -57,11 +58,25 @@ export function useGame({ autoLoad }: { autoLoad: boolean }) {
     }
   }
 
+  async function loadSession() {
+    try {
+      setSession(await gameApi.startSession());
+    } catch (failure) {
+      setError(errorMessage(failure));
+    }
+  }
+
   useEffect(() => {
-    if (!autoLoad) return;
-    const signIn = takeSignInResult();
-    setWelcome(signIn.welcome);
-    void load(signIn.error);
+    if (!loadGame) {
+      void loadSession();
+      return;
+    }
+    const { error, welcome, practice } = takeQuery();
+    setWelcome(welcome);
+    void (async () => {
+      await load(error);
+      if (practice) await startPractice(practice);
+    })();
   }, []);
 
   /** Runs one API call that returns the new game state, one at a time; returns whether it succeeded. */
@@ -172,12 +187,14 @@ export function useGame({ autoLoad }: { autoLoad: boolean }) {
 
 export type GameState = ReturnType<typeof useGame>;
 
-/** Takes what the sign-in redirect put in the address (an error code, or that a new player signed in), and removes
- * it so a reload does not show it again. */
-function takeSignInResult() {
+/** Takes what the address asks of the game page, and removes it so a reload does not repeat it: what the sign-in
+ * redirect reports (an error code, or that a new player signed in), or a practice game picked on another page. */
+function takeQuery() {
   const query = new URLSearchParams(window.location.search);
   const code = query.get("sign_in_error");
   const welcome = query.get("signed_in") === "new";
-  if (code !== null || welcome) history.replaceState(null, "", window.location.pathname);
-  return { error: code === null ? "" : errorText(0, code), welcome };
+  const kind = query.get("practice");
+  const practice: PracticeKind | null = kind === "pixelated" || kind === "mosaic" ? kind : null;
+  if (code !== null || welcome || practice) history.replaceState(null, "", window.location.pathname);
+  return { error: code === null ? "" : errorText(0, code), welcome, practice };
 }
