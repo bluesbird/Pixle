@@ -18,8 +18,8 @@ type Props = {
   onChangeUsername: (username: string) => Promise<void>;
 };
 
-/** Sign-in link at the far right of the masthead, or for a signed-in player a button with their username in the same
- * place that opens a dropdown. Closes on pick, Escape, or a click outside. */
+/** Sign-in link at the far right of the masthead, or for a signed-in player an icon button in the same place
+ * that opens a dropdown. Closes on pick, Escape, or a click outside. */
 export function PlayerMenu({ session, welcome, onSignIn, onSignOut, onDeleteAccount, onChangeUsername }: Props) {
   const [view, setView] = useState<View>("closed");
   const open = view !== "closed";
@@ -59,16 +59,17 @@ export function PlayerMenu({ session, welcome, onSignIn, onSignOut, onDeleteAcco
     </a>;
   }
   return <div className="practice-menu account" ref={root}>
-    <button ref={toggle} className="top-action account-button" type="button" aria-label={`Account: ${session.username}`}
+    <button ref={toggle} className="top-action account-button account-icon" type="button" aria-label={`Account: ${session.username}`}
       title={session.username} aria-expanded={open} aria-controls="player-menu-list"
       onClick={() => setView(open ? "closed" : "menu")}>
-      <PersonIcon /><span>{shortName(session.username)}</span>
+      <PersonIcon />
     </button>
     {view === "welcome" && <div className="practice-menu-list player-panel" id="player-menu-list">
       <p className="player-note">You're <strong>{session.username}</strong>.</p>
       <button className="practice-option" type="button" onClick={() => setView("rename")}>Change it?</button>
     </div>}
-    {view === "menu" && <div className="practice-menu-list" id="player-menu-list">
+    {view === "menu" && <div className="practice-menu-list player-panel" id="player-menu-list">
+      <p className="player-note">Hi {session.username}</p>
       <button className="practice-option" type="button" onClick={() => setView("rename")}>Change username</button>
       <button className="practice-option" type="button" onClick={() => setView("delete")}>Delete account</button>
       <button className="practice-option" type="button"
@@ -90,11 +91,6 @@ export function PlayerMenu({ session, welcome, onSignIn, onSignOut, onDeleteAcco
         close();
       }} />}
   </div>;
-}
-
-/** The username as it fits the masthead: past 10 characters, its first 8 and an ellipsis. */
-function shortName(username: string) {
-  return username.length > 10 ? `${username.slice(0, 8).trimEnd()}…` : username;
 }
 
 function PersonIcon() {

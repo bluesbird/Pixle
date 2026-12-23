@@ -93,12 +93,12 @@ a { color: inherit; text-underline-offset: 4px; }
   box-shadow: none;
 }
 .account-button svg { flex: none; width: 15px; height: 15px; fill: currentColor; }
-.account-button span { overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
+.account-icon { justify-content: center; width: 36px; padding: 0; }
 .account-button:hover:not(:disabled) { background: #243f2d; border-color: #243f2d; }
 .account-button[aria-expanded="true"] { box-shadow: 0 0 0 3px #c6ccb9; }
 .account { margin-left: 8px; }
 .player-panel { width: max-content; max-width: calc(100vw - 40px); }
-.player-note { margin: 0; padding: 8px 10px 4px; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.player-note { margin: 0 -4px 4px; padding: 6px 14px 9px; border-bottom: 1px solid #dbddcf; color: #6a7165; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
 .rename-form { width: min(260px, calc(100vw - 40px)); padding: 12px; }
 .rename-form input { min-height: 40px; padding: 8px 10px; }
 .rename-error { margin: 8px 0 0; font-size: 12px; line-height: 1.4; color: #9a4d34; }
@@ -330,7 +330,7 @@ footer { border-top: 1px solid #d9d9cc; margin-top: 20px; padding: 14px 0 18px; 
   .top-action { font-size: 11px; padding: 8px 10px; min-height: 34px; }
   .top-help-button { min-height: 34px; min-width: 34px; height: 34px; width: 34px; font-size: 16px; }
   .account { margin-left: 0; }
-  .account-button { max-width: 120px; }
+  .account-icon { width: 34px; padding: 0; }
   .intro-row { margin-bottom: 8px; }
   .intro-row .eyebrow { letter-spacing: 1px; }
   .intro-utility { display: inline-flex; }
@@ -409,6 +409,7 @@ footer { border-top: 1px solid #d9d9cc; margin-top: 20px; padding: 14px 0 18px; 
 :root[data-theme="dark"] .practice-option { color: #e7e9ed; background: transparent; }
 :root[data-theme="dark"] .practice-option:hover:not(:disabled) { background: #343840; }
 :root[data-theme="dark"] .practice-option[aria-pressed="true"] { background: #3a3a36; }
+:root[data-theme="dark"] .player-note { color: #aeb4bf; border-color: #4a4e57; }
 :root[data-theme="dark"] .rename-error { color: #e08e78; }
 :root[data-theme="dark"] .account-button { color: #f4f6fa; background: #323d4b; border-color: #4a586a; }
 :root[data-theme="dark"] .account-button:hover:not(:disabled) { background: #3d4a5b; border-color: #56667a; }

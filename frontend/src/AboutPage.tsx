@@ -18,11 +18,11 @@ export function AboutPage({ error }: { error: string }) {
         Pixle stores only the ID Google gives your Google account, not your email address or name.
         Starting a sign-in sets a second functional cookie for at most ten minutes, so that the
         sign-in can only finish in the browser that started it. When you first sign in you get a
-        random username, which you can change in the menu under it. The leaderboard shows it publicly
-        with your results from daily puzzles.
+        random username, which you can change in the account menu at the top right. The leaderboard
+        shows it publicly with your results from daily puzzles.
       </p>
       <p>
-        To delete your account, open the menu under your username and choose Delete account. This
+        To delete your account, open the account menu at the top right and choose Delete account. This
         deletes your username, your games and daily record, and the link to your Google account right
         away. The browser then plays without signing in again.
       </p>
