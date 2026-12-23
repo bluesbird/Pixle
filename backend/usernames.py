@@ -6,9 +6,9 @@ import re
 from fastapi import Request
 from sqlalchemy.exc import IntegrityError
 
+from backend.browser_sessions import signed_in_player
 from backend.errors import ApiError, ErrorCode
 from backend.schemas import SessionOutput
-from backend.services import signed_in_player
 
 
 # At most 7 + 1 + 8 characters, so a name with a number appended stays within 20.

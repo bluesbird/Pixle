@@ -22,11 +22,12 @@ from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateTable
 
 from backend.app import create_app
+from backend.browser_sessions import COOKIE
 from backend.catalogue import ROOT, configure_puzzle, normalize_name, person_aliases, verified_levels
+from backend.context import load_context
 from backend.database import Base, BrowserSession, DailyPuzzle, Game, Guess, LinkedIdentity, Person, Player, Score, make_engine
 from backend.errors import ApiError, ErrorCode
 from backend.manage import alembic_config, migrate, rename_player
-from backend.services import COOKIE, load_context
 from backend.sign_in import STATE_COOKIE, google_sign_in_from_environment
 
 

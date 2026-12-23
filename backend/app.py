@@ -13,17 +13,13 @@ from prometheus_fastapi_instrumentator import Instrumentator
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
+from backend.context import load_context, resolve_secure_cookie
 from backend.daily import DailyService
-from backend.database import DailyPuzzle, make_engine
+from backend.database import DailyPuzzle, make_engine, session_dependency_factory
 from backend.errors import ApiError, ErrorCode
 from backend.leaderboard import LeaderboardService
 from backend.practice import PracticeService
 from backend.routes import register_routes
-from backend.services import (
-    load_context,
-    resolve_secure_cookie,
-    session_dependency_factory,
-)
 from backend.sign_in import SignInService, google_sign_in_from_environment
 
 

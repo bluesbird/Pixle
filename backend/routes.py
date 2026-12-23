@@ -3,10 +3,10 @@ from datetime import date
 from fastapi import Depends, Request, Response
 from sqlalchemy import text
 
+from backend.browser_sessions import create_session
 from backend.schemas import (
     GameOutput, GuessInput, PersonOutput, SessionOutput, SkipInput, DailyRecordOutput, LeaderboardOutput, UsernameInput,
 )
-from backend.services import create_session
 from backend.usernames import change_username
 
 

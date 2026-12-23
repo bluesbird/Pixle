@@ -5,7 +5,7 @@ from sqlalchemy import (
     JSON, CheckConstraint, Date, DateTime, ForeignKey, Integer, String,
     UniqueConstraint, create_engine,
 )
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 
 def _utc_now():
@@ -116,3 +116,11 @@ def make_engine(url=None):
         def enable_foreign_keys(connection, _):
             connection.execute("PRAGMA foreign_keys=ON")
     return engine
+
+
+def session_dependency_factory(database):
+    def session_dependency():
+        with Session(database) as session:
+            yield session
+
+    return session_dependency
