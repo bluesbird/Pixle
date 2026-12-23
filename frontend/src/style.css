@@ -126,15 +126,6 @@ a { color: inherit; text-underline-offset: 4px; }
 .top-help-button:hover:not(:disabled) { background: #eef3e8; border-color: #b7c1ab; }
 .theme-toggle, .leaderboard-link { display: inline-flex; align-items: center; justify-content: center; }
 .theme-toggle svg, .leaderboard-link svg { display: block; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.github-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: #161a17;
-  line-height: 1;
-  text-decoration: none;
-}
-.github-link svg { width: 20px; height: 20px; fill: currentColor; }
 .intro { padding: 14px 0 12px; }
 .intro-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .intro-utility { display: none; align-items: center; gap: 8px; }
@@ -275,6 +266,9 @@ footer { border-top: 1px solid #d9d9cc; margin-top: 20px; padding: 14px 0 18px; 
 .footer-countdown { font-variant-numeric: tabular-nums; }
 .footer-countdown b { font-weight: 700; }
 .countdown-unit { opacity: .65; margin-left: 1px; }
+.footer-links { display: flex; align-items: center; gap: 14px; }
+.github-link { display: inline-flex; color: #161a17; }
+.github-link svg { width: 15px; height: 15px; fill: currentColor; }
 .footer-link { color: inherit; text-decoration: none; }
 .footer-link:hover { text-decoration: underline; }
 .about-page { padding-top: 24px; line-height: 1.6; }
@@ -411,10 +405,10 @@ footer { border-top: 1px solid #d9d9cc; margin-top: 20px; padding: 14px 0 18px; 
 :root[data-theme="dark"] .practice-option[aria-pressed="true"] { background: #3a3a36; }
 :root[data-theme="dark"] .player-note { color: #aeb4bf; border-color: #4a4e57; }
 :root[data-theme="dark"] .rename-error { color: #e08e78; }
+:root[data-theme="dark"] .github-link { color: #f4f6fa; }
 :root[data-theme="dark"] .account-button { color: #f4f6fa; background: #323d4b; border-color: #4a586a; }
 :root[data-theme="dark"] .account-button:hover:not(:disabled) { background: #3d4a5b; border-color: #56667a; }
 :root[data-theme="dark"] .account-button[aria-expanded="true"] { box-shadow: 0 0 0 3px #4a4e57; }
-:root[data-theme="dark"] .github-link { color: #e7e9ed; }
 :root[data-theme="dark"] .eyebrow,
 :root[data-theme="dark"] h3 { color: #b6bdc9; }
 :root[data-theme="dark"] .practice-mode-tag { color: #e6a573; }

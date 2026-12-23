@@ -561,6 +561,7 @@ test("a signed-in player deletes their account only after confirming", async ({ 
 test("the footer links to the about page with the privacy policy", async ({ page }) => {
   await mockApi(page);
   await openGame(page);
+  await expect(page.getByRole("contentinfo").getByRole("link", { name: "Pixle on GitHub" })).toBeVisible();
   await page.getByRole("link", { name: "About Pixle" }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/about");
   await expect(page.getByRole("heading", { name: "Privacy" })).toBeInViewport();
