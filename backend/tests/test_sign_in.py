@@ -8,9 +8,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from backend.app.database import BrowserSession, Game, Guess, LinkedIdentity, Player, Score
+from backend.app.database import Game, Guess, LinkedIdentity, Player, PlayerSession, Score
 from backend.app.main import create_app
-from backend.app.players.browser_sessions import COOKIE
+from backend.app.players.player_sessions import COOKIE
 from backend.app.players.sign_in import STATE_COOKIE, google_sign_in_from_environment
 from backend.tests.support import ApiTestCase, DAY
 
@@ -34,8 +34,8 @@ class SignInTests(ApiTestCase):
         self.assertEqual(self.client.post("/api/session").status_code, 201)
         self.assertEqual(self.client.cookies.get(COOKIE), token)
         with Session(self.engine) as session:
-            self.assertIsNotNone(session.get(BrowserSession, hashlib.sha256(token.encode()).hexdigest()))
-            self.assertIsNone(session.get(BrowserSession, token))
+            self.assertIsNotNone(session.get(PlayerSession, hashlib.sha256(token.encode()).hexdigest()))
+            self.assertIsNone(session.get(PlayerSession, token))
 
     def test_secure_cookie_default(self):
         app = create_app(self.engine, today=lambda: DAY, secure_cookie=True)
@@ -93,7 +93,7 @@ class SignInTests(ApiTestCase):
             self.assertEqual(guessed_names(first), [])
             self.assertEqual(guessed_names(second), ["Rihanna"])
 
-    def test_sign_in_without_a_valid_browser_session_creates_one_first(self):
+    def test_sign_in_without_a_valid_player_session_creates_one_first(self):
         for token in (None, "short", "u" * 43):
             with self.subTest(token=token), TestClient(self.app) as client:
                 if token:
@@ -133,7 +133,7 @@ class SignInTests(ApiTestCase):
             stale.cookies.set(COOKIE, old_token, path="/api")
             self.assertError(stale.get("/api/puzzles/daily"), 401, "session_required")
 
-    def test_sign_out_keeps_the_token_and_needs_a_browser_session(self):
+    def test_sign_out_keeps_the_token_and_needs_a_player_session(self):
         self.sign_in("alice")
         token = self.client.cookies.get(COOKIE)
         response = self.client.post("/api/sign-out")

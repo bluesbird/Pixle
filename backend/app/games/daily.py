@@ -11,7 +11,7 @@ from backend.app.context import ensure_catalogue_seeded, portrait_path, portrait
 from backend.app.database import DailyPuzzle, Game, Guess, Person, Score
 from backend.app.errors import ApiError, ErrorCode
 from backend.app.games.rules import finish_status, level_outputs, visible_level, win_streak
-from backend.app.players.browser_sessions import player
+from backend.app.players.player_sessions import player
 from backend.app.schemas import GameOutput, GuessOutput, PersonOutput, DailyRecordOutput
 
 

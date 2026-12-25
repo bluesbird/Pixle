@@ -64,7 +64,7 @@ test("a signed-in player without a finished daily game is told how to get ranked
   await expect(page.getByRole("link", { name: "Sign in" })).toHaveCount(0);
 });
 
-test("the leaderboard starts one browser session and shows a changed username", async ({ page }) => {
+test("the leaderboard starts one player session and shows a changed username", async ({ page }) => {
   const own = boardRow(1, "Sleepy Otter");
   await mockApi(page, { username: "Sleepy Otter", leaderboard: { rows: [own], own_rank: 1 } });
   let sessions = 0;

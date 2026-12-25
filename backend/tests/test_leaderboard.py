@@ -76,6 +76,6 @@ class LeaderboardTests(ApiTestCase):
             {"rank": 1, "username": "Brave Finch", "played": 1, "won": 1, "total_score": 500, "win_streak": 1},
         ], "own_rank": None})
 
-    def test_the_leaderboard_needs_a_browser_session(self):
+    def test_the_leaderboard_needs_a_player_session(self):
         with TestClient(self.app) as no_session:
             self.assertError(no_session.get("/api/leaderboard"), 401, "session_required")

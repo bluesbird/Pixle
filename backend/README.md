@@ -24,7 +24,7 @@ main.py            builds the app and turns errors into responses
 routes.py          one short function per URL, no game logic
    |
    +-- games/          daily, practice, leaderboard, rules
-   +-- players/        sign_in, browser_sessions, usernames
+   +-- players/        sign_in, player_sessions, usernames
    +-- catalogue.py    people, aliases, puzzle import
    |
 database.py        tables
@@ -43,7 +43,7 @@ service layer.
 | `games/practice.py` | Practice games, held in memory |
 | `games/leaderboard.py` | Ranks signed-in players by total score |
 | `games/rules.py` | Rules shared by the games: won or lost, visible level, win streak |
-| `players/browser_sessions.py` | The session cookie, and which player a request plays as |
+| `players/player_sessions.py` | The session cookie, and which player a request plays as |
 | `players/sign_in.py` | Google sign-in, sign-out, deleting a signed-in player |
 | `players/usernames.py` | Random usernames, renaming, the blocklist |
 | `catalogue.py` | Matches guesses to people, verifies and imports puzzles |
@@ -53,7 +53,7 @@ service layer.
 What happens to a guess in the daily game:
 
 1. `routes.py` receives `POST /api/puzzles/YYYY-MM-DD/guesses`, and `schemas.py` checks the body.
-2. `games/daily.py` checks that the date is today and asks `players/browser_sessions.py`
+2. `games/daily.py` checks that the date is today and asks `players/player_sessions.py`
    for the player, whose row stays locked until the guess is saved.
 3. `catalogue.py` finds the person the guess names.
 4. If the request ID was already used for the same guess, the current game is returned unchanged.
@@ -119,7 +119,7 @@ are not mounted as static files.
 | Route | Purpose |
 |---|---|
 | `GET /api/health` | Database connectivity |
-| `POST /api/session` | Create or reuse a browser session; returns `{status, signed_in, username}` |
+| `POST /api/session` | Create or reuse a player session; returns `{status, signed_in, username}` |
 | `GET /api/sign-in/google` | Start a Google sign-in (a browser navigation, answered with a redirect) |
 | `GET /api/sign-in/google/callback` | Finish a Google sign-in; Google redirects the browser here |
 | `POST /api/sign-out` | Play as the browser's anonymous player again (204) |

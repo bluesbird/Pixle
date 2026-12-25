@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { errorMessage, gameApi, type Leaderboard, type Session } from "../api";
 
-/** Loads the leaderboard once there is a browser session, which its request needs, and again when the session changes,
+/** Loads the leaderboard once there is a player session, which its request needs, and again when the session changes,
  * so that a new username shows in the player's own row. */
 export function useLeaderboard(session: Session | null) {
   const [leaderboard, setLeaderboard] = useState<Leaderboard | null>(null);

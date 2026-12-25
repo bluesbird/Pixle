@@ -9,4 +9,4 @@ Signing in with a linked identity that already belongs to a player switches the 
 
 ## Consequences
 
-A player is no longer identified by its cookie token. A browser session records both the browser's anonymous player and, while signed in, its signed-in player, so signing out only clears the second. One signed-in player can be reached from browser sessions in many browsers.
+A player is no longer identified by its cookie token. A player session records both the browser's anonymous player and, while signed in, its signed-in player, so signing out only clears the second. One signed-in player can be reached from player sessions in many browsers.

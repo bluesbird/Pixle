@@ -3,7 +3,7 @@ from datetime import date
 from fastapi import Depends, Request, Response
 from sqlalchemy import text
 
-from backend.app.players.browser_sessions import create_session
+from backend.app.players.player_sessions import create_session
 from backend.app.players.usernames import change_username
 from backend.app.schemas import (
     GameOutput, GuessInput, PersonOutput, SessionOutput, SkipInput, DailyRecordOutput, LeaderboardOutput, UsernameInput,

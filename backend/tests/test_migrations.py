@@ -18,7 +18,7 @@ from backend.app.catalogue import ROOT, person_aliases, verified_levels
 from backend.app.database import Base, make_engine
 from backend.app.main import create_app
 from backend.app.manage import alembic_config, migrate
-from backend.app.players.browser_sessions import COOKIE
+from backend.app.players.player_sessions import COOKIE
 from backend.tests.support import DAY, PUZZLE_ID
 
 

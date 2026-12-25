@@ -9,7 +9,7 @@ import { usePendingSubmission } from "./usePendingSubmission";
 /** Status codes after which a saved guess can never succeed and is dropped, e.g. an expired practice game (404). */
 const FINAL_FAILURES = [401, 404, 409, 422];
 
-/** Loads the browser session and, if `loadGame`, the current game and the player's daily record. Plays guesses against
+/** Loads the player session and, if `loadGame`, the current game and the player's daily record. Plays guesses against
  * the API. */
 export function useGame({ loadGame }: { loadGame: boolean }) {
   const [session, setSession] = useState<Session | null>(null);

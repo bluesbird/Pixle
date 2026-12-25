@@ -66,7 +66,7 @@ Versions: the latest stable ones when step 3 starts, pinned in `gradle/libs.vers
 
 ## Step 1: Rename browser session to player session (refactor, behaviour unchanged)
 
-- [ ] Open
+- [x] **Done**
 
 - `players/browser_sessions.py` becomes `player_sessions.py`, `BrowserSession` becomes `PlayerSession`, `browser_session()` becomes `player_session()`, and `create_browser_session()` becomes `create_player_session()`. The table is already called `sessions`, so there is no migration.
 - Update comments, `CLAUDE.md`, `backend/README.md` and the wording of ADR 0001. Leave finished plans as they are.

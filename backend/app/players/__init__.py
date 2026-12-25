@@ -1,1 +1,1 @@
-"""Who is playing: browser sessions, sign-in and usernames."""
+"""Who is playing: player sessions, sign-in and usernames."""

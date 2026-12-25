@@ -44,7 +44,7 @@ class FakeGoogle:
 
 
 class ApiTestCase(unittest.TestCase):
-    """A fresh database and API with one browser session, and the helpers that several test files share."""
+    """A fresh database and API with one player session, and the helpers that several test files share."""
 
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()

@@ -6,7 +6,7 @@ pipeline that generates the mosaics. Start with README.md, then the README in ea
 
 ## Layout
 
-- `backend/`: the FastAPI code is in `app/`, next to `migrations/` and `tests/`. `main.py` builds the app. `routes.py` stays thin. Code is grouped by feature, not by layer: `games/` holds `daily.py`, `practice.py`, `leaderboard.py` and the `rules.py` they share, and `players/` holds browser sessions, sign-in and usernames. `players/` never imports from `games/`. Models live in `database.py`. A leading `_` marks functions and methods that only their own file uses.
+- `backend/`: the FastAPI code is in `app/`, next to `migrations/` and `tests/`. `main.py` builds the app. `routes.py` stays thin. Code is grouped by feature, not by layer: `games/` holds `daily.py`, `practice.py`, `leaderboard.py` and the `rules.py` they share, and `players/` holds player sessions, sign-in and usernames. `players/` never imports from `games/`. Models live in `database.py`. A leading `_` marks functions and methods that only their own file uses.
 - `frontend/src/`: `api.ts` is the only network layer and validates every response with zod. `game.ts` holds the game rules with no React code. `hooks/` own state. `components/` render it.
 - `tools/`: offline people curation and mosaic generation.
 - `people/`: person metadata collected by scraping scripts and manually curated. Preserve existing manual corrections when updating or regenerating the data.

@@ -7,7 +7,7 @@ from fastapi import Request
 from sqlalchemy.exc import IntegrityError
 
 from backend.app.errors import ApiError, ErrorCode
-from backend.app.players.browser_sessions import signed_in_player
+from backend.app.players.player_sessions import signed_in_player
 from backend.app.schemas import SessionOutput
 
 

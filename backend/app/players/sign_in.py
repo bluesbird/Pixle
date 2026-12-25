@@ -19,10 +19,10 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 
 from backend.app.context import AppContext
-from backend.app.database import BrowserSession, Game, Guess, LinkedIdentity, Player, Score
+from backend.app.database import Game, Guess, LinkedIdentity, Player, PlayerSession, Score
 from backend.app.errors import ApiError, ErrorCode
-from backend.app.players.browser_sessions import (
-    browser_session, create_browser_session, set_session_cookie, signed_in_player,
+from backend.app.players.player_sessions import (
+    create_player_session, player_session, set_session_cookie, signed_in_player,
 )
 from backend.app.players.usernames import assign_random_username
 
@@ -114,13 +114,13 @@ class SignInService:
 
     @_redirect_errors
     def start(self, request: Request, session):
-        """Sends the browser to Google, after giving it a browser session if it has no valid one."""
+        """Sends the browser to Google, after giving it a player session if it has no valid one."""
         state, verifier = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
         response = RedirectResponse(self._google().authorization_url(state, _code_challenge(verifier)), status_code=303)
         try:
-            browser_session(session, request)
+            player_session(session, request)
         except ApiError:
-            create_browser_session(self.context, session, response)
+            create_player_session(self.context, session, response)
         response.set_cookie(STATE_COOKIE, f"{state}.{verifier}", max_age=STATE_MAX_AGE_SECONDS, httponly=True,
                             secure=self.context.secure_cookie, samesite="lax", path=STATE_COOKIE_PATH)
         return response
@@ -135,7 +135,7 @@ class SignInService:
         if not (code and state and verifier and secrets.compare_digest(saved_state.encode(), state.encode())):
             raise ApiError(400, ErrorCode.SIGN_IN_FAILED, "Sign-in state is missing or does not match")
         subject = google.verified_subject(code, verifier)
-        browser = browser_session(session, request, lock=True)
+        browser = player_session(session, request, lock=True)
         identity = session.get(LinkedIdentity, (PROVIDER, subject))
         try:
             if identity is None:
@@ -173,7 +173,7 @@ class SignInService:
 
     def sign_out(self, request: Request, session):
         """The browser plays as its anonymous player again. The token stays, since it now reaches less."""
-        browser_session(session, request).signed_in_player_id = None
+        player_session(session, request).signed_in_player_id = None
         session.commit()
 
     def delete_account(self, request: Request, session):
@@ -185,7 +185,7 @@ class SignInService:
         session.execute(delete(Guess).where(Guess.game_id.in_(game_ids)))
         session.execute(delete(Game).where(Game.player_id == deleted.id))
         session.execute(delete(LinkedIdentity).where(LinkedIdentity.player_id == deleted.id))
-        session.execute(update(BrowserSession).where(BrowserSession.signed_in_player_id == deleted.id)
+        session.execute(update(PlayerSession).where(PlayerSession.signed_in_player_id == deleted.id)
                         .values(signed_in_player_id=None))
         session.delete(deleted)
         session.commit()

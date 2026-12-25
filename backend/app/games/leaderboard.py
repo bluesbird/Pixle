@@ -8,7 +8,7 @@ from sqlalchemy import Float, cast, func, or_, select
 from backend.app.context import AppContext
 from backend.app.database import Game, LinkedIdentity, Player, Score
 from backend.app.games.rules import win_streak
-from backend.app.players.browser_sessions import browser_session
+from backend.app.players.player_sessions import player_session
 from backend.app.schemas import LeaderboardOutput, LeaderboardRow
 
 
@@ -22,7 +22,7 @@ class LeaderboardService:
     def leaderboard(self, request: Request, session) -> LeaderboardOutput:
         """The top players, then the current signed-in player's row if it ranks below them. Only finished daily
         games have a score, so practice games and unfinished games never count."""
-        own_player_id = browser_session(session, request).signed_in_player_id
+        own_player_id = player_session(session, request).signed_in_player_id
         played = func.count(Score.game_id)
         total_score = func.sum(Score.score)
         ranked = (
