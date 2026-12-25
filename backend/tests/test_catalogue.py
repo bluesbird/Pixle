@@ -8,9 +8,9 @@ import unittest
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
-from backend.catalogue import ROOT, configure_puzzle, normalize_name
-from backend.context import load_context
-from backend.database import DailyPuzzle, Game, Guess, Person, Score
+from backend.app.catalogue import ROOT, configure_puzzle, normalize_name
+from backend.app.context import load_context
+from backend.app.database import DailyPuzzle, Game, Guess, Person, Score
 from backend.tests.support import ApiTestCase, DAY, PEOPLE_COUNT, PUZZLE_ID
 
 

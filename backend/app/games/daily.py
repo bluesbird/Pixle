@@ -6,13 +6,13 @@ from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from backend.browser_sessions import player
-from backend.catalogue import resolve_person
-from backend.context import ensure_catalogue_seeded, portrait_path, portrait_url
-from backend.database import DailyPuzzle, Game, Guess, Person, Score
-from backend.errors import ApiError, ErrorCode
-from backend.rules import finish_status, level_outputs, visible_level, win_streak
-from backend.schemas import GameOutput, GuessOutput, PersonOutput, DailyRecordOutput
+from backend.app.catalogue import resolve_person
+from backend.app.context import ensure_catalogue_seeded, portrait_path, portrait_url
+from backend.app.database import DailyPuzzle, Game, Guess, Person, Score
+from backend.app.errors import ApiError, ErrorCode
+from backend.app.games.rules import finish_status, level_outputs, visible_level, win_streak
+from backend.app.players.browser_sessions import player
+from backend.app.schemas import GameOutput, GuessOutput, PersonOutput, DailyRecordOutput
 
 
 def _scheduled_target(context, start, puzzle_date):

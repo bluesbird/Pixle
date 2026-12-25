@@ -8,10 +8,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from backend.app import create_app
-from backend.browser_sessions import COOKIE
-from backend.database import BrowserSession, Game, Guess, LinkedIdentity, Player, Score
-from backend.sign_in import STATE_COOKIE, google_sign_in_from_environment
+from backend.app.database import BrowserSession, Game, Guess, LinkedIdentity, Player, Score
+from backend.app.main import create_app
+from backend.app.players.browser_sessions import COOKIE
+from backend.app.players.sign_in import STATE_COOKIE, google_sign_in_from_environment
 from backend.tests.support import ApiTestCase, DAY
 
 

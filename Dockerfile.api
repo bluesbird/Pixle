@@ -15,4 +15,4 @@ COPY puzzles /app/puzzles
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "python -m backend.manage migrate && python -m uvicorn backend.app:create_app --factory --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "python -m backend.app.manage migrate && python -m uvicorn backend.app.main:create_app --factory --host 0.0.0.0 --port 8000"]

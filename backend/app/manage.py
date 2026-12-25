@@ -9,13 +9,13 @@ from alembic.config import Config
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.catalogue import configure_puzzle
-from backend.database import Player, make_engine
-from backend.errors import ApiError
-from backend.usernames import rename
+from backend.app.catalogue import configure_puzzle
+from backend.app.database import Player, make_engine
+from backend.app.errors import ApiError
+from backend.app.players.usernames import rename
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 ALEMBIC_INI = ROOT / "alembic.ini"
 
 

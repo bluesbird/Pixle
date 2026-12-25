@@ -13,3 +13,11 @@ deploy/backups/
 *.tgz
 docs/assets/unused/
 docs/local-notes/
+# Ignore mobile build artifacts for now
+mobile/
+private_docs/
+#CLAUDE.md
+.claude/
+
+.env.local
+

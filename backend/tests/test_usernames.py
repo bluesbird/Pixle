@@ -3,9 +3,9 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from backend.database import Player
-from backend.errors import ApiError, ErrorCode
-from backend.manage import rename_player
+from backend.app.database import Player
+from backend.app.errors import ApiError, ErrorCode
+from backend.app.manage import rename_player
 from backend.tests.support import ApiTestCase
 
 
@@ -14,7 +14,7 @@ class UsernameTests(ApiTestCase):
         with Session(self.engine) as session, session.begin():
             session.add(Player(username="Sleepy Otter", username_key="sleepy otter"))
         usernames = []
-        with patch("backend.usernames.ADJECTIVES", ("sleepy",)), patch("backend.usernames.NOUNS", ("otter",)):
+        with patch("backend.app.players.usernames.ADJECTIVES", ("sleepy",)), patch("backend.app.players.usernames.NOUNS", ("otter",)):
             for subject in ("alice", "bob"):
                 with TestClient(self.app) as client:
                     self.assertRedirect(self.sign_in(subject, client), "/?signed_in=new")

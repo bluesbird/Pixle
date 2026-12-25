@@ -86,7 +86,7 @@ export type Session = z.infer<typeof sessionSchema>;
 
 const UNAVAILABLE = "The game service is temporarily unavailable. Please try again.";
 
-/** Messages for the codes in API error responses; see backend/errors.py. */
+/** Messages for the codes in API error responses; see backend/app/errors.py. */
 const MESSAGES_BY_CODE: Partial<Record<string, string>> = {
   session_required: "Your session is unavailable. Enable cookies or clear an expired Pixle session.",
   invalid_request: "Choose a name from the suggestions and try again.",

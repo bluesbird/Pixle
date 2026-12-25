@@ -3,11 +3,11 @@ from datetime import date
 from fastapi import Depends, Request, Response
 from sqlalchemy import text
 
-from backend.browser_sessions import create_session
-from backend.schemas import (
+from backend.app.players.browser_sessions import create_session
+from backend.app.players.usernames import change_username
+from backend.app.schemas import (
     GameOutput, GuessInput, PersonOutput, SessionOutput, SkipInput, DailyRecordOutput, LeaderboardOutput, UsernameInput,
 )
-from backend.usernames import change_username
 
 
 def register_routes(app, session_dependency, daily_service, practice_service, sign_in_service, leaderboard_service):

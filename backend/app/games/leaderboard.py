@@ -5,11 +5,11 @@ from collections import defaultdict
 from fastapi import Request
 from sqlalchemy import Float, cast, func, or_, select
 
-from backend.browser_sessions import browser_session
-from backend.context import AppContext
-from backend.database import Game, LinkedIdentity, Player, Score
-from backend.rules import win_streak
-from backend.schemas import LeaderboardOutput, LeaderboardRow
+from backend.app.context import AppContext
+from backend.app.database import Game, LinkedIdentity, Player, Score
+from backend.app.games.rules import win_streak
+from backend.app.players.browser_sessions import browser_session
+from backend.app.schemas import LeaderboardOutput, LeaderboardRow
 
 
 TOP = 50

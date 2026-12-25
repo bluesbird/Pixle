@@ -10,13 +10,13 @@ from fastapi.responses import Response as RawResponse
 from PIL import Image
 from sqlalchemy import select
 
-from backend.browser_sessions import player
-from backend.catalogue import resolve_person
-from backend.context import portrait_path, portrait_url
-from backend.database import DailyPuzzle, Person
-from backend.errors import ApiError, ErrorCode
-from backend.rules import finish_status, level_outputs, visible_level
-from backend.schemas import GameOutput, GuessOutput, LevelOutput
+from backend.app.catalogue import resolve_person
+from backend.app.context import portrait_path, portrait_url
+from backend.app.database import DailyPuzzle, Person
+from backend.app.errors import ApiError, ErrorCode
+from backend.app.games.rules import finish_status, level_outputs, visible_level
+from backend.app.players.browser_sessions import player
+from backend.app.schemas import GameOutput, GuessOutput, LevelOutput
 
 
 PRACTICE_GRIDS = (8, 12, 24, 48, 96)

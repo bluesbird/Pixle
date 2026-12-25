@@ -52,7 +52,7 @@ docker compose --env-file .env.production ps
 ```
 
 Health checks must report `healthy` for `db`, `api`, and `frontend`.
-The API container runs `python -m backend.manage migrate` at startup before
+The API container runs `python -m backend.app.manage migrate` at startup before
 launching Uvicorn.
 
 API smoke checks:
@@ -93,7 +93,7 @@ docker compose --env-file .env.production up -d api
 You can still pin a specific date manually if needed:
 
 ```sh
-docker compose --env-file .env.production exec api python -m backend.manage configure-puzzle --date YYYY-MM-DD --puzzle-id bbde88819742bd384112a358
+docker compose --env-file .env.production exec api python -m backend.app.manage configure-puzzle --date YYYY-MM-DD --puzzle-id bbde88819742bd384112a358
 ```
 
 Replace `YYYY-MM-DD` with an unassigned date. The puzzle ID above is the included
@@ -102,7 +102,7 @@ Einstein example; other current IDs are listed in `puzzles/private/targets.json`
 To replace an offensive username, rename the player:
 
 ```sh
-docker compose --env-file .env.production exec api python -m backend.manage rename-player "old username" "new username"
+docker compose --env-file .env.production exec api python -m backend.app.manage rename-player "old username" "new username"
 ```
 
 ## Google sign-in

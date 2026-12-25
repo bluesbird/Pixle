@@ -18,13 +18,13 @@ from google.oauth2 import id_token
 from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 
-from backend.browser_sessions import (
+from backend.app.context import AppContext
+from backend.app.database import BrowserSession, Game, Guess, LinkedIdentity, Player, Score
+from backend.app.errors import ApiError, ErrorCode
+from backend.app.players.browser_sessions import (
     browser_session, create_browser_session, set_session_cookie, signed_in_player,
 )
-from backend.context import AppContext
-from backend.database import BrowserSession, Game, Guess, LinkedIdentity, Player, Score
-from backend.errors import ApiError, ErrorCode
-from backend.usernames import assign_random_username
+from backend.app.players.usernames import assign_random_username
 
 
 LOGGER = logging.getLogger(__name__)

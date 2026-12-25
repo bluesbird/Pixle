@@ -9,9 +9,9 @@ from pathlib import Path
 
 from sqlalchemy import select
 
-from backend.catalogue import person_aliases, verified_levels
-from backend.database import Person
-from backend.errors import ApiError, ErrorCode
+from backend.app.catalogue import person_aliases, verified_levels
+from backend.app.database import Person
+from backend.app.errors import ApiError, ErrorCode
 
 
 @dataclass

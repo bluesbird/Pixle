@@ -6,10 +6,10 @@ import secrets
 from fastapi import Request, Response
 from sqlalchemy import func, select
 
-from backend.context import AppContext
-from backend.database import BrowserSession, Player
-from backend.errors import ApiError, ErrorCode
-from backend.schemas import SessionOutput
+from backend.app.context import AppContext
+from backend.app.database import BrowserSession, Player
+from backend.app.errors import ApiError, ErrorCode
+from backend.app.schemas import SessionOutput
 
 
 COOKIE = "pixle_session"

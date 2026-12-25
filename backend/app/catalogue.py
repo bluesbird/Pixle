@@ -7,11 +7,11 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.database import DailyPuzzle, Person
-from backend.errors import ApiError, ErrorCode
+from backend.app.database import DailyPuzzle, Person
+from backend.app.errors import ApiError, ErrorCode
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 EXTRA_ALIASES = {
     "elizabeth-ii": {"queen", "the queen", "queen elizabeth"},

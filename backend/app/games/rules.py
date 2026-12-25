@@ -2,7 +2,7 @@
 
 from datetime import date, timedelta
 
-from backend.schemas import LevelOutput
+from backend.app.schemas import LevelOutput
 
 
 def level_outputs(puzzle_id, levels):

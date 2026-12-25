@@ -12,10 +12,10 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from backend.app import create_app
-from backend.catalogue import ROOT, configure_puzzle
-from backend.database import Base, make_engine
-from backend.errors import ApiError, ErrorCode
+from backend.app.catalogue import ROOT, configure_puzzle
+from backend.app.database import Base, make_engine
+from backend.app.errors import ApiError, ErrorCode
+from backend.app.main import create_app
 
 
 DAY = date(2026, 10, 28)

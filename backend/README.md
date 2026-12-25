@@ -9,6 +9,58 @@ recently active game. Finishing a daily game records exactly one score.
 For production container deployment and backup/restore procedures, see
 [`DEPLOYMENT.md`](../DEPLOYMENT.md).
 
+## Architecture
+
+The backend is one FastAPI process, organized by feature. Each request goes through
+a thin route to the feature that answers it, and the feature reads and writes the
+database. The code is in `app/`, next to `migrations/` and `tests/`; paths in this
+section are relative to `app/`.
+
+```text
+Browser
+   |
+main.py            builds the app and turns errors into responses
+   |
+routes.py          one short function per URL, no game logic
+   |
+   +-- games/          daily, practice, leaderboard, rules
+   +-- players/        sign_in, browser_sessions, usernames
+   +-- catalogue.py    people, aliases, puzzle import
+   |
+database.py        tables
+
+Used throughout:   context.py, schemas.py, errors.py
+Command line:      manage.py
+```
+
+`games/` asks `players/` who is playing. `players/` never imports from `games/`.
+The features read the request and build the response themselves; there is no separate
+service layer.
+
+| Module | Job |
+|---|---|
+| `games/daily.py` | Daily puzzles and games, scores, the daily record |
+| `games/practice.py` | Practice games, held in memory |
+| `games/leaderboard.py` | Ranks signed-in players by total score |
+| `games/rules.py` | Rules shared by the games: won or lost, visible level, win streak |
+| `players/browser_sessions.py` | The session cookie, and which player a request plays as |
+| `players/sign_in.py` | Google sign-in, sign-out, deleting a signed-in player |
+| `players/usernames.py` | Random usernames, renaming, the blocklist |
+| `catalogue.py` | Matches guesses to people, verifies and imports puzzles |
+| `context.py` | Settings, people, portraits and verified puzzles, loaded at startup |
+| `schemas.py`, `errors.py` | Request and response formats, error codes |
+
+What happens to a guess in the daily game:
+
+1. `routes.py` receives `POST /api/puzzles/YYYY-MM-DD/guesses`, and `schemas.py` checks the body.
+2. `games/daily.py` checks that the date is today and asks `players/browser_sessions.py`
+   for the player, whose row stays locked until the guess is saved.
+3. `catalogue.py` finds the person the guess names.
+4. If the request ID was already used for the same guess, the current game is returned unchanged.
+5. Otherwise the guess is counted, and `games/rules.py` decides whether the game is won, lost or
+   still going.
+6. The guess and any score are saved in one transaction, and the updated game is returned.
+
 ## Set up PostgreSQL and assign a daily puzzle
 
 Create a PostgreSQL database and user, then run from the project root:
@@ -16,9 +68,9 @@ Create a PostgreSQL database and user, then run from the project root:
 ```powershell
 python -m pip install -r requirements-api.txt
 $env:DATABASE_URL = "postgresql+psycopg://USER:PASSWORD@localhost:5432/pixle"
-python -m backend.manage migrate
+python -m backend.app.manage migrate
 $env:COOKIE_SECURE = "false"
-python -m uvicorn backend.app:create_app --factory --host 127.0.0.1 --port 8000
+python -m uvicorn backend.app.main:create_app --factory --host 127.0.0.1 --port 8000
 ```
 
 All daily boundaries are **UTC**. Missing dates are auto-assigned on first access
@@ -43,9 +95,9 @@ PostgreSQL rolls the migration back; SQLite keeps an empty `alembic_version` tab
 Management commands:
 
 ```powershell
-python -m backend.manage migrate
-python -m backend.manage make-migration --message "add foo" --autogenerate
-python -m backend.manage rename-player "old username" "new username"
+python -m backend.app.manage migrate
+python -m backend.app.manage make-migration --message "add foo" --autogenerate
+python -m backend.app.manage rename-player "old username" "new username"
 ```
 
 `rename-player` gives a signed-in player a new username, for example one that slipped past
@@ -119,7 +171,7 @@ or name.
 
 A signed-in player can change their username with `POST /api/me/username`. The
 server trims and collapses spaces, then accepts 3 to 20 letters, digits and single
-spaces that are not on the blocklist in `backend/usernames.py` and that no other
+spaces that are not on the blocklist in `backend/app/players/usernames.py` and that no other
 player has, ignoring case.
 
 `POST /api/me/delete` deletes the signed-in player: their games with guesses and
@@ -165,7 +217,7 @@ Responses are not cacheable. Database errors are logged and return 503.
 
 Error responses carry a human-readable `detail` and a stable `code`, for example
 `{"detail": "Practice game not found", "code": "practice_not_found"}`. Clients
-should choose their messages by `code`; the codes are listed in `backend/errors.py`.
+should choose their messages by `code`; the codes are listed in `backend/app/errors.py`.
 
 Practice games are unscored and do not update `/api/daily-record`. Pixelated practice
 creates five authenticated pixelated images generated from the selected portrait

@@ -6,9 +6,9 @@ import re
 from fastapi import Request
 from sqlalchemy.exc import IntegrityError
 
-from backend.browser_sessions import signed_in_player
-from backend.errors import ApiError, ErrorCode
-from backend.schemas import SessionOutput
+from backend.app.errors import ApiError, ErrorCode
+from backend.app.players.browser_sessions import signed_in_player
+from backend.app.schemas import SessionOutput
 
 
 # At most 7 + 1 + 8 characters, so a name with a number appended stays within 20.
@@ -63,7 +63,7 @@ def assign_random_username(session, player):
             username += f" {random.randint(1, 999)}"
         if _claim_username(session, player, username):
             return
-    raise RuntimeError(f"No free username after {MAX_TRIES} tries; add words to backend/usernames.py")
+    raise RuntimeError(f"No free username after {MAX_TRIES} tries; add words to backend/app/players/usernames.py")
 
 
 def clean_username(raw: str) -> str:

@@ -6,9 +6,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from backend.browser_sessions import COOKIE
-from backend.catalogue import configure_puzzle
-from backend.database import DailyPuzzle, Game, Guess, Person, Score
+from backend.app.catalogue import configure_puzzle
+from backend.app.database import DailyPuzzle, Game, Guess, Person, Score
+from backend.app.players.browser_sessions import COOKIE
 from backend.tests.support import ApiTestCase, DAY, PEOPLE_COUNT, PUZZLE_ID
 
 

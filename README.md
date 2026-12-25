@@ -82,9 +82,9 @@ _See [photo credits](puzzles/public/bbde88819742bd384112a358/credits.md)._
 ```powershell
 python -m pip install -r requirements-api.txt
 $env:DATABASE_URL = "postgresql+psycopg://<user>:<password>@localhost:5432/pixle"
-python -m backend.manage migrate
+python -m backend.app.manage migrate
 $env:COOKIE_SECURE = "false"
-python -m uvicorn backend.app:create_app --factory --host 127.0.0.1 --port 8000
+python -m uvicorn backend.app.main:create_app --factory --host 127.0.0.1 --port 8000
 ```
 
 ### 2) Start frontend

@@ -3,7 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from backend.catalogue import normalize_name
+from backend.app.catalogue import normalize_name
 
 
 class GuessInput(BaseModel):

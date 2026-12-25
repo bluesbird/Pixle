@@ -7,8 +7,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
-from backend.catalogue import ROOT, configure_puzzle
-from backend.database import DailyPuzzle, Person
+from backend.app.catalogue import ROOT, configure_puzzle
+from backend.app.database import DailyPuzzle, Person
 from backend.tests.support import ApiTestCase, DAY, TARGETS
 
 
@@ -100,7 +100,7 @@ class PracticeTests(ApiTestCase):
     def test_practice_game_expires_a_day_after_its_last_guess(self):
         now = [1000.0]
         day = 24 * 60 * 60
-        with patch("backend.practice.monotonic", lambda: now[0]):
+        with patch("backend.app.games.practice.monotonic", lambda: now[0]):
             practice_id = self.client.post("/api/practice/mosaic").json()["practice_id"]
             now[0] += day - 1
             skipped = self.client.post(f"/api/practice/{practice_id}/skip", json={"request_id": str(uuid4())})

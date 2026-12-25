@@ -3,7 +3,7 @@ from datetime import timedelta
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from backend.database import Game, LinkedIdentity, Player, Score
+from backend.app.database import Game, LinkedIdentity, Player, Score
 from backend.tests.support import ApiTestCase, DAY
 
 

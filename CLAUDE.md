@@ -6,7 +6,7 @@ pipeline that generates the mosaics. Start with README.md, then the README in ea
 
 ## Layout
 
-- `backend/`: FastAPI app. `routes.py` stays thin. Game logic lives in `daily.py` and `practice.py`, with the guess rules both share in `rules.py`. Models live in `database.py`. A leading `_` marks functions and methods that only their own file uses.
+- `backend/`: the FastAPI code is in `app/`, next to `migrations/` and `tests/`. `main.py` builds the app. `routes.py` stays thin. Code is grouped by feature, not by layer: `games/` holds `daily.py`, `practice.py`, `leaderboard.py` and the `rules.py` they share, and `players/` holds browser sessions, sign-in and usernames. `players/` never imports from `games/`. Models live in `database.py`. A leading `_` marks functions and methods that only their own file uses.
 - `frontend/src/`: `api.ts` is the only network layer and validates every response with zod. `game.ts` holds the game rules with no React code. `hooks/` own state. `components/` render it.
 - `tools/`: offline people curation and mosaic generation.
 - `people/`: person metadata collected by scraping scripts and manually curated. Preserve existing manual corrections when updating or regenerating the data.
@@ -22,9 +22,9 @@ pipeline that generates the mosaics. Start with README.md, then the README in ea
 
 ## Changes that span layers
 
-- Response shape: `backend/schemas.py`, `gameSchema` in `frontend/src/api.ts` (including its URL regexes), and the mocks in `frontend/tests/game.spec.ts` must match.
-- Error codes: a new `ErrorCode` in `backend/errors.py` needs a message in `MESSAGES_BY_CODE` in `frontend/src/api.ts`.
-- Schema: a change to tables, columns, types, constraints, or indexes in `backend/database.py` needs an Alembic migration. With `DATABASE_URL` set to a dev database, run `python -m backend.manage migrate`, then `python -m backend.manage make-migration --message "..." --autogenerate`. Review the generated file. Autogenerate misses CHECK constraint changes and writes renames as drop + add. `MigrationTests` fails when the migrated schema differs from the models, but like autogenerate it cannot see CHECK constraint changes.
+- Response shape: `backend/app/schemas.py`, `gameSchema` in `frontend/src/api.ts` (including its URL regexes), and the mocks in `frontend/tests/game.spec.ts` must match.
+- Error codes: a new `ErrorCode` in `backend/app/errors.py` needs a message in `MESSAGES_BY_CODE` in `frontend/src/api.ts`.
+- Schema: a change to tables, columns, types, constraints, or indexes in `backend/app/database.py` needs an Alembic migration. With `DATABASE_URL` set to a dev database, run `python -m backend.app.manage migrate`, then `python -m backend.app.manage make-migration --message "..." --autogenerate`. Review the generated file. Autogenerate misses CHECK constraint changes and writes renames as drop + add. `MigrationTests` fails when the migrated schema differs from the models, but like autogenerate it cannot see CHECK constraint changes.
 
 ## Commands
 

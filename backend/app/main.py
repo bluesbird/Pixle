@@ -13,18 +13,18 @@ from prometheus_fastapi_instrumentator import Instrumentator
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
-from backend.context import load_context, resolve_secure_cookie
-from backend.daily import DailyService
-from backend.database import DailyPuzzle, make_engine, session_dependency_factory
-from backend.errors import ApiError, ErrorCode
-from backend.leaderboard import LeaderboardService
-from backend.practice import PracticeService
-from backend.routes import register_routes
-from backend.sign_in import SignInService, google_sign_in_from_environment
+from backend.app.context import load_context, resolve_secure_cookie
+from backend.app.database import DailyPuzzle, make_engine, session_dependency_factory
+from backend.app.errors import ApiError, ErrorCode
+from backend.app.games.daily import DailyService
+from backend.app.games.leaderboard import LeaderboardService
+from backend.app.games.practice import PracticeService
+from backend.app.players.sign_in import SignInService, google_sign_in_from_environment
+from backend.app.routes import register_routes
 
 
 LOGGER = logging.getLogger(__name__)
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 # Histogram buckets shared with Mnemo, so both apps' dashboards work alike.
 LATENCY_BUCKETS = (0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30)
 
