@@ -33,6 +33,22 @@ test("a signed-in player sees their username and can sign out", async ({ page })
   expect(api.signOuts()).toBe(1);
 });
 
+test("the account menu closes on Escape or a click outside", async ({ page }) => {
+  await mockApi(page, { username: "Sleepy Otter" });
+  await openGame(page);
+  const playerMenu = page.getByRole("button", { name: "Sleepy Otter" });
+  await playerMenu.click();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Change username" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Change username" })).toHaveCount(0);
+  await expect(playerMenu).toBeFocused();
+  await playerMenu.click();
+  await expect(page.getByRole("button", { name: "Change username" })).toBeVisible();
+  await page.getByRole("heading", { name: "Guess the famous person." }).click();
+  await expect(page.getByRole("button", { name: "Change username" })).toHaveCount(0);
+});
+
 test("a signed-in player deletes their account only after confirming", async ({ page }) => {
   await page.clock.install();
   const api = await mockApi(page, { username: "Sleepy Otter" });

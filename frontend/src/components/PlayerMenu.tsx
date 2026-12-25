@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { errorMessage, type Session } from "../api";
+import { useDropdown } from "../hooks/useDropdown";
 
 /** How long Delete stays disabled once the question is open, so that a hurried click cannot delete the account. */
 const DELETE_DELAY_SECONDS = 5;
@@ -23,34 +24,12 @@ type Props = {
 export function PlayerMenu({ session, welcome, onSignIn, onSignOut, onDeleteAccount, onChangeUsername }: Props) {
   const [view, setView] = useState<View>("closed");
   const open = view !== "closed";
-  const root = useRef<HTMLDivElement>(null);
-  const toggle = useRef<HTMLButtonElement>(null);
+  const { root, toggle, close } = useDropdown(open, () => setView("closed"));
   const signedIn = session?.signed_in ?? false;
-
-  function close() {
-    setView("closed");
-    toggle.current?.focus();
-  }
 
   useEffect(() => {
     if (welcome && signedIn) setView("welcome");
   }, [welcome, signedIn]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) setView("closed");
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
 
   if (!session) return null;
   if (!session.signed_in) {
@@ -58,21 +37,21 @@ export function PlayerMenu({ session, welcome, onSignIn, onSignOut, onDeleteAcco
       <PersonIcon />Sign in
     </a>;
   }
-  return <div className="practice-menu account" ref={root}>
+  return <div className="menu account" ref={root}>
     <button ref={toggle} className="top-action account-button account-icon" type="button" aria-label={`Account: ${session.username}`}
       title={session.username} aria-expanded={open} aria-controls="player-menu-list"
       onClick={() => setView(open ? "closed" : "menu")}>
       <PersonIcon />
     </button>
-    {view === "welcome" && <div className="practice-menu-list player-panel" id="player-menu-list">
+    {view === "welcome" && <div className="menu-list player-panel" id="player-menu-list">
       <p className="player-note">You're <strong>{session.username}</strong>.</p>
-      <button className="practice-option" type="button" onClick={() => setView("rename")}>Change it?</button>
+      <button className="menu-option" type="button" onClick={() => setView("rename")}>Change it?</button>
     </div>}
-    {view === "menu" && <div className="practice-menu-list player-panel" id="player-menu-list">
+    {view === "menu" && <div className="menu-list player-panel" id="player-menu-list">
       <p className="player-note">Hi {session.username}</p>
-      <button className="practice-option" type="button" onClick={() => setView("rename")}>Change username</button>
-      <button className="practice-option" type="button" onClick={() => setView("delete")}>Delete account</button>
-      <button className="practice-option" type="button"
+      <button className="menu-option" type="button" onClick={() => setView("rename")}>Change username</button>
+      <button className="menu-option" type="button" onClick={() => setView("delete")}>Delete account</button>
+      <button className="menu-option" type="button"
         onClick={() => {
           setView("closed");
           onSignOut();
@@ -124,7 +103,7 @@ function RenameForm({ username, onSave, onCancel }: RenameFormProps) {
     }
   }
 
-  return <form className="practice-menu-list rename-form" id="player-menu-list" onSubmit={(event) => void save(event)}>
+  return <form className="menu-list rename-form" id="player-menu-list" onSubmit={(event) => void save(event)}>
     <label htmlFor="player-username">Username</label>
     <input id="player-username" value={draft} autoFocus autoComplete="off" spellCheck={false}
       onChange={(event) => setDraft(event.target.value)} />
@@ -152,7 +131,7 @@ function DeleteQuestion({ username, onDelete, onCancel }: DeleteQuestionProps) {
     return () => clearTimeout(timer);
   }, [secondsLeft]);
 
-  return <div className="practice-menu-list delete-panel" id="player-menu-list">
+  return <div className="menu-list delete-panel" id="player-menu-list">
     <p>Delete <strong>{username}</strong> with all its games and daily record? This cannot be undone.</p>
     <div className="rename-actions">
       <button type="button" autoFocus onClick={onCancel}>Cancel</button>
