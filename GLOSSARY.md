@@ -82,18 +82,18 @@ _Avoid_: Ranking, high scores
 
 **Player**:
 Whoever plays: the owner of games and a daily record. A player is either anonymous or signed in.
-_Avoid_: User, account, session (for the player; a browser session decides which player a browser plays as)
+_Avoid_: User, account, session (for the player; a player session decides which player a browser or app installation plays as)
 
 **Anonymous player**:
-A player tied to one browser, with no linked identity and no way to recover it or use it on another device.
+A player tied to one browser or app installation, with no linked identity and no way to recover it or use it on another device.
 
 **Signed-in player**:
-A player with a linked identity, reachable from any browser that signs in with it.
+A player with a linked identity, reachable from any browser or app installation that signs in with it.
 _Avoid_: Registered user, member (UI text may still say "account" for a signed-in player's data, as in "Delete account")
 
-**Browser session**:
-One browser's link to its anonymous player and, while signed in, to its signed-in player. The session cookie identifies it.
-_Avoid_: Login session, device
+**Player session**:
+One browser's or one app installation's link to its anonymous player and, while signed in, to its signed-in player. The session cookie identifies it.
+_Avoid_: Browser session, login session, device
 
 **Linked identity**:
 An external sign-in, such as a Google account, attached to exactly one player.
@@ -102,6 +102,12 @@ _Avoid_: Account, login (for the identity)
 **Username**:
 The public name a signed-in player is shown under on the leaderboard. Every signed-in player has one, chosen at random until they change it.
 _Avoid_: Display name, nickname, handle
+
+### Reminders
+
+**Daily reminder**:
+An optional notification in the Android app, at a time the player picks, that today's daily puzzle is ready.
+_Avoid_: Push notification, alert
 
 ### People
 
