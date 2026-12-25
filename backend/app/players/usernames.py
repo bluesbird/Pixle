@@ -20,7 +20,7 @@ ADJECTIVES = (
 )
 NOUNS = (
     "badger", "bison", "comet", "cricket", "dolphin", "falcon", "ferret", "finch", "fox", "gecko",
-    "hedgehog", "heron", "koala", "lemur", "lynx", "maple", "meadow", "moose", "narwhal", "otter",
+    "hedgehog", "heron", "hippo", "koala", "lemur", "lynx", "maple", "meadow", "moose", "narwhal", "otter",
     "owl", "panda", "pebble", "penguin", "puffin", "quokka", "rabbit", "raccoon", "robin", "salmon",
     "seal", "sparrow", "squirrel", "thistle", "tiger", "toucan", "turtle", "walrus", "willow", "wombat",
 )
@@ -31,13 +31,24 @@ USERNAME_PATTERN = re.compile("[A-Za-z0-9 ]{3,20}")
 # Two lists, so that names like "grape" or "classic" pass: words that hide inside innocent words block only
 # as a whole word (a run of letters), fragments block anywhere in the name.
 BLOCKED_WORDS = (
-    "anal", "ass", "cock", "cum", "dick", "fag", "nazi", "rape", "sex", "tit",
+    "anal", "anus", "ass", "beaner", "boob", "boobs", "chink", "chinks", "clit", "cock", "cocks", "cum", "dick",
+    "dicks", "fag", "fags", "fuk", "gook", "gooks", "heil", "horny", "incest", "kike", "kikes", "kkk", "milf",
+    "molester", "nazi", "nazis", "orgy", "paki", "pakis", "pedo", "pedos", "pussy", "rape", "raped", "raping",
+    "rapist", "rapists", "retard", "retarded", "retards", "sex", "sexual", "sexy", "spic", "spics", "tit", "tits",
+    "titties", "trannies", "tranny", "twat", "twats", "wank", "wanker", "wankers",
+    "arsch", "bumsen", "fick", "ficken", "ficker", "hure", "huren", "muschi", "neger", "nutte", "nutten", "spast",
+    "spasti", "titten", "wichse", "wichsen", "wichser",
     "admin", "administrator", "mod", "moderator", "official", "staff", "support", "system",
 )
 BLOCKED_FRAGMENTS = (
-    "bitch", "cunt", "faggot", "fuck", "hitler", "nigga", "nigger", "penis", "pixle", "porn", "shit", "slut",
+    "asshole", "bastard", "bitch", "blowjob", "cocksuck", "cunt", "dickhead", "dildo", "faggot", "fuck",
+    "fvck", "handjob", "jizz", "nigga", "nigger", "pedophil", "penis", "pixle", "porn", "shit", "slut",
     "vagina", "whore",
+    "arschloch", "fotze", "hurensohn", "judensau", "kanake", "missgeburt", "scheiss", "schlampe", "schwuchtel",
+    "auschwitz", "goebbels", "hakenkreuz", "himmler", "hitler", "holocaust", "meinkampf", "siegheil", "swastika",
 )
+# Digits that stand in for letters, as in "sh1t".
+LETTERS_BY_DIGIT = str.maketrans("01345789", "oieastbg")
 
 
 def _claim_username(session, player, username):
@@ -55,15 +66,20 @@ def _claim_username(session, player, username):
 
 
 def assign_random_username(session, player):
-    """Gives the player a random "adjective noun" username that no other player has, ignoring case.
+    """Gives the player a random "Adjective Noun" username that no other player has, ignoring case.
     After a few taken names, a number is added."""
     for attempt in range(MAX_TRIES):
-        username = f"{random.choice(ADJECTIVES)} {random.choice(NOUNS)}"
+        username = f"{random.choice(ADJECTIVES)} {random.choice(NOUNS)}".title()
         if attempt >= TRIES_WITHOUT_NUMBER:
             username += f" {random.randint(1, 999)}"
         if _claim_username(session, player, username):
             return
     raise RuntimeError(f"No free username after {MAX_TRIES} tries; add words to backend/app/players/usernames.py")
+
+
+def _is_blocked(username):
+    return (any(word in BLOCKED_WORDS for word in re.findall("[a-z]+", username))
+            or any(fragment in username.replace(" ", "") for fragment in BLOCKED_FRAGMENTS))
 
 
 def clean_username(raw: str) -> str:
@@ -74,8 +90,10 @@ def clean_username(raw: str) -> str:
         raise ApiError(422, ErrorCode.USERNAME_INVALID,
                        "A username has 3 to 20 letters or digits, with single spaces between words")
     lowered = username.lower()
-    if (any(word in BLOCKED_WORDS for word in re.findall("[a-z]+", lowered))
-            or any(fragment in lowered.replace(" ", "") for fragment in BLOCKED_FRAGMENTS)):
+    # Numbers on their own stay numbers, so that "Player 455" passes.
+    digits_as_letters = " ".join(word if word.isdigit() else word.translate(LETTERS_BY_DIGIT)
+                                 for word in lowered.split())
+    if _is_blocked(lowered) or _is_blocked(digits_as_letters):
         raise ApiError(422, ErrorCode.USERNAME_NOT_ALLOWED, "This username is not allowed")
     return username
 

@@ -20,7 +20,7 @@ class UsernameTests(ApiTestCase):
                     self.assertRedirect(self.sign_in(subject, client), "/?signed_in=new")
                     usernames.append(client.post("/api/session").json()["username"])
         for username in usernames:
-            self.assertRegex(username, r"^sleepy otter \d+$")
+            self.assertRegex(username, r"^Sleepy Otter \d+$")
         self.assertNotEqual(usernames[0], usernames[1])
 
     def test_a_signed_in_player_changes_their_username_with_spaces_trimmed_and_collapsed(self):
@@ -45,10 +45,12 @@ class UsernameTests(ApiTestCase):
 
     def test_blocklisted_usernames_are_refused_but_innocent_words_that_contain_them_pass(self):
         self.sign_in("alice")
-        for blocked in ("Supershit", "Fu ck", "Ass Hat", "Sex 99", "Admin", "Admin2", "PixleTeam"):
+        for blocked in ("Supershit", "Fu ck", "Ass Hat", "Sex 99", "Admin", "Admin2", "PixleTeam", "Big Asshole",
+                        "Nazis", "Hurensohn 7", "Fick dich", "Sh1t", "N1gger", "4dm1n", "H1tler 88"):
             with self.subTest(blocked=blocked):
                 self.assertError(self.change_username(blocked), 422, "username_not_allowed")
-        for innocent in ("Grape Classic", "Passionate Bass", "Peacock Sussex", "Badminton Titan", "Analyst"):
+        for innocent in ("Grape Classic", "Passionate Bass", "Peacock Sussex", "Badminton Titan", "Analyst",
+                         "Fickle Therapist", "Ipswich Star", "Schwarzenegger", "Ana 1", "Player 455"):
             with self.subTest(innocent=innocent):
                 self.assertEqual(self.change_username(innocent).status_code, 200)
                 self.assertEqual(self.username(), innocent)

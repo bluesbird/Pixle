@@ -51,7 +51,7 @@ class SignInTests(ApiTestCase):
         self.assertRedirect(self.sign_in("alice"), "/?signed_in=new")
         session = self.client.post("/api/session").json()
         self.assertTrue(session["signed_in"])
-        self.assertRegex(session["username"], r"^[a-z]+ [a-z]+$")
+        self.assertRegex(session["username"], r"^[A-Z][a-z]+ [A-Z][a-z]+$")
         self.assertEqual(self.client.get("/api/daily-record").json()["won"], 1)
         self.assertEqual(self.client.post("/api/sign-out").status_code, 204)
         self.assertEqual(self.client.post("/api/session").json(), anonymous)

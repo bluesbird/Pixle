@@ -172,7 +172,7 @@ or name.
 A signed-in player can change their username with `POST /api/me/username`. The
 server trims and collapses spaces, then accepts 3 to 20 letters, digits and single
 spaces that are not on the blocklist in `backend/app/players/usernames.py` and that no other
-player has, ignoring case.
+player has, ignoring case. The blocklist also catches digits used as letters, as in "sh1t".
 
 `POST /api/me/delete` deletes the signed-in player: their games with guesses and
 scores, their linked identity and their username, which becomes free again.
