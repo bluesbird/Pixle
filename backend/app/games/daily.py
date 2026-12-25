@@ -108,11 +108,18 @@ class DailyService:
         return FileResponse(portrait_path(self.context, person_id), media_type="image/jpeg")
 
     def submit_guess(self, puzzle_date: date, body, request: Request, session):
+        return self._record_guess(puzzle_date, body.guess, body.request_id, request, session)
+
+    def skip_guess(self, puzzle_date: date, body, request: Request, session):
+        return self._record_guess(puzzle_date, None, body.request_id, request, session)
+
+    def _record_guess(self, puzzle_date, name, request_id, request, session):
+        """Records one guess in today's daily game. A skip has no name."""
         if puzzle_date != self.context.current_date():
             raise ApiError(409, ErrorCode.NOT_TODAYS_PUZZLE, "Guesses are accepted only for today's UTC puzzle")
         existing_player = player(session, request, lock=True)
         puzzle = self._puzzle_for(session, puzzle_date)
-        person = resolve_person(session, body.guess)
+        person_id = None if name is None else resolve_person(session, name).id
         game = session.scalar(select(Game).where(
             Game.player_id == existing_player.id, Game.puzzle_date == puzzle_date
         ))
@@ -122,58 +129,25 @@ class DailyService:
             session.add(game)
             session.flush()
         previous = session.scalar(select(Guess).where(
-            Guess.game_id == game.id, Guess.request_id == str(body.request_id)
+            Guess.game_id == game.id, Guess.request_id == str(request_id)
         ))
         if previous:
-            if previous.person_id != person.id:
+            if previous.person_id != person_id:
                 raise ApiError(409, ErrorCode.REQUEST_ID_REUSED, "Request ID was already used for a different guess")
             return self._game_output(session, puzzle, game)
         if game.status != "playing":
             raise ApiError(409, ErrorCode.GAME_FINISHED, "This puzzle is already finished")
-        if session.scalar(select(Guess.id).where(
-                Guess.game_id == game.id, Guess.person_id == person.id)) is not None:
+        if person_id is not None and session.scalar(select(Guess.id).where(
+                Guess.game_id == game.id, Guess.person_id == person_id)) is not None:
             raise ApiError(409, ErrorCode.ALREADY_GUESSED, "This person has already been guessed")
         game.guesses_used += 1
-        session.add(Guess(game_id=game.id, request_id=str(body.request_id),
-                          person_id=person.id, number=game.guesses_used))
+        session.add(Guess(game_id=game.id, request_id=str(request_id),
+                          person_id=person_id, number=game.guesses_used))
         maximum = len(puzzle.levels)
-        game.status = finish_status(game.guesses_used, maximum, person.id == puzzle.target_id)
+        game.status = finish_status(game.guesses_used, maximum, person_id == puzzle.target_id)
         if game.status != "playing":
             score = (maximum - game.guesses_used + 1) * 100 if game.status == "won" else 0
             session.add(Score(game_id=game.id, score=score))
-        session.flush()
-        output = self._game_output(session, puzzle, game)
-        session.commit()
-        return output
-
-    def skip_guess(self, puzzle_date: date, body, request: Request, session):
-        if puzzle_date != self.context.current_date():
-            raise ApiError(409, ErrorCode.NOT_TODAYS_PUZZLE, "Guesses are accepted only for today's UTC puzzle")
-        existing_player = player(session, request, lock=True)
-        puzzle = self._puzzle_for(session, puzzle_date)
-        game = session.scalar(select(Game).where(
-            Game.player_id == existing_player.id, Game.puzzle_date == puzzle_date
-        ))
-        if game is None:
-            game = Game(player_id=existing_player.id, puzzle_date=puzzle_date,
-                        guesses_used=0, status="playing")
-            session.add(game)
-            session.flush()
-        previous = session.scalar(select(Guess).where(
-            Guess.game_id == game.id, Guess.request_id == str(body.request_id)
-        ))
-        if previous:
-            if previous.person_id is not None:
-                raise ApiError(409, ErrorCode.REQUEST_ID_REUSED, "Request ID was already used for a guess")
-            return self._game_output(session, puzzle, game)
-        if game.status != "playing":
-            raise ApiError(409, ErrorCode.GAME_FINISHED, "This puzzle is already finished")
-        game.guesses_used += 1
-        session.add(Guess(game_id=game.id, request_id=str(body.request_id),
-                          person_id=None, number=game.guesses_used))
-        game.status = finish_status(game.guesses_used, len(puzzle.levels), False)
-        if game.status == "lost":
-            session.add(Score(game_id=game.id, score=0))
         session.flush()
         output = self._game_output(session, puzzle, game)
         session.commit()

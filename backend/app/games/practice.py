@@ -164,47 +164,35 @@ class PracticeService:
         return self._practice_output(session, state)
 
     def submit_practice_guess(self, practice_id: str, body, request: Request, session):
+        return self._record_guess(practice_id, body.guess, body.request_id, request, session)
+
+    def skip_practice_guess(self, practice_id: str, body, request: Request, session):
+        return self._record_guess(practice_id, None, body.request_id, request, session)
+
+    def _record_guess(self, practice_id, name, request_id, request, session):
+        """Records one guess in a practice game. A skip has no name."""
         existing_player = player(session, request)
-        person = resolve_person(session, body.guess)
+        person = None if name is None else resolve_person(session, name)
+        person_id = person.id if person else None
         with self.lock:
             state = self._require_practice(existing_player, practice_id)
-            request_id = str(body.request_id)
+            request_id = str(request_id)
             if request_id in state.requests:
-                if state.requests[request_id] != person.id:
+                if state.requests[request_id] != person_id:
                     raise ApiError(409, ErrorCode.REQUEST_ID_REUSED, "Request ID was already used for a different guess")
                 return self._practice_output(session, state)
             if state.status != "playing":
                 raise ApiError(409, ErrorCode.GAME_FINISHED, "This practice game is already finished")
-            if person.id in state.requests.values():
+            if person_id is not None and person_id in state.requests.values():
                 raise ApiError(409, ErrorCode.ALREADY_GUESSED, "This person has already been guessed")
             state.guesses_used += 1
-            correct = person.id == state.target_id
+            correct = person_id == state.target_id
             state.guesses.append(GuessOutput(
-                number=state.guesses_used, skipped=False, name=person.name, correct=correct
+                number=state.guesses_used, skipped=person is None, name=person.name if person else None, correct=correct
             ))
-            state.requests[request_id] = person.id
+            state.requests[request_id] = person_id
             state.last_active = monotonic()
             state.status = finish_status(state.guesses_used, len(state.levels), correct)
-        return self._practice_output(session, state)
-
-    def skip_practice_guess(self, practice_id: str, body, request: Request, session):
-        existing_player = player(session, request)
-        with self.lock:
-            state = self._require_practice(existing_player, practice_id)
-            request_id = str(body.request_id)
-            if request_id in state.requests:
-                if state.requests[request_id] is not None:
-                    raise ApiError(409, ErrorCode.REQUEST_ID_REUSED, "Request ID was already used for a guess")
-                return self._practice_output(session, state)
-            if state.status != "playing":
-                raise ApiError(409, ErrorCode.GAME_FINISHED, "This practice game is already finished")
-            state.guesses_used += 1
-            state.guesses.append(GuessOutput(
-                number=state.guesses_used, skipped=True, correct=False
-            ))
-            state.requests[request_id] = None
-            state.last_active = monotonic()
-            state.status = finish_status(state.guesses_used, len(state.levels), False)
         return self._practice_output(session, state)
 
     def practice_level(self, practice_id: str, level: int, request: Request, session):
