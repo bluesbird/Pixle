@@ -22,7 +22,7 @@ pipeline that generates the mosaics. Start with README.md, then the README in ea
 
 ## Changes that span layers
 
-- Response shape: `backend/app/schemas.py`, `gameSchema` in `frontend/src/api.ts` (including its URL regexes), and the mocks in `frontend/tests/game.spec.ts` must match.
+- Response shape: `backend/app/schemas.py`, `gameSchema` in `frontend/src/api.ts` (including its URL regexes), and the mocks in `frontend/tests/mockApi.ts` must match.
 - Error codes: a new `ErrorCode` in `backend/app/errors.py` needs a message in `MESSAGES_BY_CODE` in `frontend/src/api.ts`.
 - Schema: a change to tables, columns, types, constraints, or indexes in `backend/app/database.py` needs an Alembic migration. With `DATABASE_URL` set to a dev database, run `python -m backend.app.manage migrate`, then `python -m backend.app.manage make-migration --message "..." --autogenerate`. Review the generated file. Autogenerate misses CHECK constraint changes and writes renames as drop + add. `MigrationTests` fails when the migrated schema differs from the models, but like autogenerate it cannot see CHECK constraint changes.
 
