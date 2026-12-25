@@ -100,6 +100,7 @@ class DailyService:
 
     def people(self, session):
         ensure_catalogue_seeded(session, self.context)
+        session.commit()
         return [PersonOutput(id=p.id, name=p.name)
                 for p in session.scalars(select(Person).order_by(Person.name))]
 

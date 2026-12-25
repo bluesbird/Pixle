@@ -251,7 +251,7 @@ python -m unittest discover -s backend\tests -v
 
 Tests create uniquely named schemas and drop only those schemas afterwards. The
 test database user needs schema creation rights. Never point tests at production.
-Three concurrency checks require PostgreSQL and are skipped unless
+Four concurrency checks require PostgreSQL and are skipped unless
 `PIXLE_TEST_DATABASE_URL` is configured.
 For an explicitly local smoke test without PostgreSQL, set `DATABASE_URL` to
 `sqlite:///pixle-local.db`; this is not the production backend or a concurrency

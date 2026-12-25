@@ -1,8 +1,10 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 import json
 from pathlib import Path
 import shutil
 import tempfile
+from threading import Barrier
 import unittest
 
 from sqlalchemy import delete
@@ -24,6 +26,29 @@ class CatalogueTests(ApiTestCase):
         names = {entry["name"] for entry in people.json()}
         self.assertEqual(len(names), PEOPLE_COUNT)
         self.assertIn("Hillary Clinton", names)
+
+    def test_person_added_after_todays_puzzle_can_be_guessed_once_suggested(self):
+        with Session(self.engine) as session, session.begin():
+            session.execute(delete(Person).where(Person.id == "adele"))
+        self.assertIn("Adele", [person["name"] for person in self.client.get("/api/people").json()])
+        response = self.guess("Adele")
+        self.assertEqual(response.status_code, 200, response.text)
+
+    def test_concurrent_requests_can_seed_the_same_people_on_postgresql(self):
+        if self.engine.dialect.name != "postgresql":
+            self.skipTest("Requires PIXLE_TEST_DATABASE_URL for PostgreSQL race verification")
+        with Session(self.engine) as session, session.begin():
+            session.execute(delete(DailyPuzzle))
+            session.execute(delete(Person))
+        start = Barrier(2)
+
+        def fetch(path):
+            start.wait()
+            return self.client.get(path)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            responses = list(pool.map(fetch, ["/api/people", "/api/puzzles/daily"]))
+        self.assertEqual([response.status_code for response in responses], [200, 200])
+        self.assertEqual(len(responses[0].json()), PEOPLE_COUNT)
 
     def test_nicknames_resolve_after_import_and_after_runtime_seeding(self):
         self.assertEqual(self.guess("The Rock").json()["guesses"][-1]["name"], "Dwayne Johnson")

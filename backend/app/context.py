@@ -8,6 +8,7 @@ from functools import cache
 from pathlib import Path
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from backend.app.catalogue import person_aliases, verified_levels
 from backend.app.database import Person
@@ -94,7 +95,12 @@ def ensure_catalogue_seeded(session, context: AppContext):
     missing_people = [person_id for person_id in context.target_ids if person_id not in seeded]
     if not missing_people:
         return
-    for person_id in missing_people:
-        record = context.people_records[person_id]
-        session.add(Person(id=record["id"], name=record["name"], aliases=person_aliases(record)))
-    session.flush()
+    try:
+        with session.begin_nested():
+            for person_id in missing_people:
+                record = context.people_records[person_id]
+                session.add(Person(id=record["id"], name=record["name"], aliases=person_aliases(record)))
+            session.flush()
+    except IntegrityError:
+        # Another request seeded the same people first.
+        pass

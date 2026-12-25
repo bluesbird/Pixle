@@ -31,7 +31,7 @@ pipeline that generates the mosaics. Start with README.md, then the README in ea
 From the repository root:
 
 ```
-python -m unittest discover -s backend/tests          # SQLite; 3 PostgreSQL-only tests skip
+python -m unittest discover -s backend/tests          # SQLite; 4 PostgreSQL-only tests skip
 python -m unittest discover -s tools -p "test_*.py"
 ```
 
