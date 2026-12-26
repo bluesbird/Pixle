@@ -16,6 +16,7 @@ from backend.app.catalogue import ROOT, configure_puzzle
 from backend.app.database import Base, make_engine
 from backend.app.errors import ApiError, ErrorCode
 from backend.app.main import create_app
+from backend.app.players.player_sessions import COOKIE
 
 
 DAY = date(2026, 10, 28)
@@ -26,7 +27,7 @@ PEOPLE_COUNT = len(json.loads((ROOT / "people" / "metadata.json").read_text(enco
 
 class FakeGoogle:
     """Stands in for Google. A code is "<subject>:<state>". As at Google, it works once, and only with the
-    PKCE verifier whose S256 challenge came with that state."""
+    PKCE verifier whose S256 challenge came with that state. An ID token is "<subject>:<nonce>"."""
 
     def __init__(self):
         self.challenges = {}
@@ -40,6 +41,12 @@ class FakeGoogle:
         challenge = base64.urlsafe_b64encode(hashlib.sha256(code_verifier.encode()).digest()).rstrip(b"=").decode()
         if not subject or self.challenges.pop(state, None) != challenge:
             raise ApiError(400, ErrorCode.SIGN_IN_FAILED, "Google refused the code")
+        return subject
+
+    def verified_id_token_subject(self, token, nonce):
+        subject, _, token_nonce = token.partition(":")
+        if not subject or token_nonce != nonce:
+            raise ApiError(400, ErrorCode.SIGN_IN_FAILED, "The ID token has another nonce")
         return subject
 
 
@@ -115,6 +122,14 @@ class ApiTestCase(unittest.TestCase):
         state = self.start_sign_in(client)
         return client.get("/api/sign-in/google/callback", params={"code": f"{subject}:{state}", "state": state},
                           follow_redirects=False)
+
+    def id_token(self, subject, client=None):
+        """The ID token Google issues to the app for its current session cookie."""
+        token = (client or self.client).cookies.get(COOKIE)
+        return f"{subject}:{hashlib.sha256(token.encode()).hexdigest()}"
+
+    def sign_in_with_id_token(self, id_token, client=None):
+        return (client or self.client).post("/api/sign-in/google/token", json={"id_token": id_token})
 
     def assertRedirect(self, response, location):
         self.assertEqual((response.status_code, response.headers.get("location")), (303, location), response.text)

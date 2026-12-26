@@ -19,7 +19,7 @@ def _hash_token(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def _cookie_token_hash(request: Request):
+def cookie_token_hash(request: Request):
     token = request.cookies.get(COOKIE, "")
     if len(token) != 43:
         raise ApiError(401, ErrorCode.SESSION_REQUIRED, "Create a player session first")
@@ -27,7 +27,7 @@ def _cookie_token_hash(request: Request):
 
 
 def player_session(session, request: Request, lock=False) -> PlayerSession:
-    query = select(PlayerSession).where(PlayerSession.token_hash == _cookie_token_hash(request))
+    query = select(PlayerSession).where(PlayerSession.token_hash == cookie_token_hash(request))
     if lock:
         query = query.with_for_update()
     existing = session.scalar(query)
@@ -40,7 +40,7 @@ def player(session, request: Request, lock=False):
     """The player this request plays as: the signed-in player if there is one, else the anonymous player."""
     current_player_id = func.coalesce(PlayerSession.signed_in_player_id, PlayerSession.anonymous_player_id)
     query = (select(Player).join(PlayerSession, Player.id == current_player_id)
-             .where(PlayerSession.token_hash == _cookie_token_hash(request)))
+             .where(PlayerSession.token_hash == cookie_token_hash(request)))
     if lock:
         query = query.with_for_update(of=Player)
     existing = session.scalar(query)
@@ -75,11 +75,15 @@ def create_player_session(context: AppContext, session, response: Response):
     session.commit()
 
 
+def session_output(session, existing: PlayerSession):
+    if existing.signed_in_player_id is None:
+        return SessionOutput(status="ready", signed_in=False, username=None)
+    username = session.get(Player, existing.signed_in_player_id).username
+    return SessionOutput(status="ready", signed_in=True, username=username)
+
+
 def create_session(context: AppContext, request: Request, response: Response, session):
     if not request.cookies.get(COOKIE):
         create_player_session(context, session, response)
         return SessionOutput(status="ready", signed_in=False, username=None)
-    signed_in_player_id = player_session(session, request).signed_in_player_id
-    if signed_in_player_id is None:
-        return SessionOutput(status="ready", signed_in=False, username=None)
-    return SessionOutput(status="ready", signed_in=True, username=session.get(Player, signed_in_player_id).username)
+    return session_output(session, player_session(session, request))

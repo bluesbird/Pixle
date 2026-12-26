@@ -6,7 +6,8 @@ from sqlalchemy import text
 from backend.app.players.player_sessions import create_session
 from backend.app.players.usernames import change_username
 from backend.app.schemas import (
-    GameOutput, GuessInput, PersonOutput, SessionOutput, SkipInput, DailyRecordOutput, LeaderboardOutput, UsernameInput,
+    GameOutput, GuessInput, IdTokenInput, PersonOutput, SessionOutput, SignInOutput, SkipInput, DailyRecordOutput,
+    LeaderboardOutput, UsernameInput,
 )
 
 
@@ -28,6 +29,11 @@ def register_routes(app, session_dependency, daily_service, practice_service, si
     def finish_sign_in(request: Request, code: str | None = None, state: str | None = None,
                        error: str | None = None, session=Depends(session_dependency)):
         return sign_in_service.callback(request, session, code, state, error)
+
+    @app.post("/api/sign-in/google/token", response_model=SignInOutput)
+    def sign_in_with_id_token(body: IdTokenInput, request: Request, response: Response,
+                              session=Depends(session_dependency)):
+        return sign_in_service.sign_in_with_id_token(request, response, session, body.id_token)
 
     @app.post("/api/sign-out", status_code=204)
     def sign_out(request: Request, session=Depends(session_dependency)):

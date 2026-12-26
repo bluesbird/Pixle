@@ -10,7 +10,7 @@ from functools import wraps
 from urllib.parse import urlencode
 
 import requests
-from fastapi import Request
+from fastapi import Request, Response
 from fastapi.responses import RedirectResponse
 from google.auth.exceptions import GoogleAuthError
 from google.auth.transport.requests import Request as GoogleTransport
@@ -22,9 +22,10 @@ from backend.app.context import AppContext
 from backend.app.database import Game, Guess, LinkedIdentity, Player, PlayerSession, Score
 from backend.app.errors import ApiError, ErrorCode
 from backend.app.players.player_sessions import (
-    create_player_session, player_session, set_session_cookie, signed_in_player,
+    cookie_token_hash, create_player_session, player_session, session_output, set_session_cookie, signed_in_player,
 )
 from backend.app.players.usernames import assign_random_username
+from backend.app.schemas import SignInOutput
 
 
 LOGGER = logging.getLogger(__name__)
@@ -38,8 +39,15 @@ STATE_COOKIE_PATH = "/api/sign-in"
 STATE_MAX_AGE_SECONDS = 600
 
 
+def _google_error(error):
+    # Only the class: the message can contain the code or the token.
+    LOGGER.warning("Google sign-in failed with %s", type(error).__name__)
+    return ApiError(400, ErrorCode.SIGN_IN_FAILED, "Google sign-in failed")
+
+
 class GoogleSignIn:
-    """The only code that talks to Google: the authorization code flow with PKCE, scope openid."""
+    """The only code that talks to Google: the authorization code flow with PKCE, scope openid, for the website,
+    and verifying the ID tokens that the Android app gets from Google itself."""
 
     def __init__(self, client_id, client_secret, redirect_uri):
         self.client_id = client_id
@@ -52,6 +60,10 @@ class GoogleSignIn:
             "scope": "openid", "state": state, "code_challenge": code_challenge, "code_challenge_method": "S256",
         })
 
+    def _verified_claims(self, token):
+        return id_token.verify_oauth2_token(token, GoogleTransport(), audience=self.client_id,
+                                            clock_skew_in_seconds=10)
+
     def verified_subject(self, code: str, code_verifier: str) -> str:
         """Redeems the code and returns the subject (Google's account ID) of the verified ID token."""
         try:
@@ -60,13 +72,19 @@ class GoogleSignIn:
                 "client_id": self.client_id, "client_secret": self.client_secret, "redirect_uri": self.redirect_uri,
             }, timeout=GOOGLE_TIMEOUT_SECONDS)
             response.raise_for_status()
-            claims = id_token.verify_oauth2_token(response.json()["id_token"], GoogleTransport(),
-                                                  audience=self.client_id, clock_skew_in_seconds=10)
-            return claims["sub"]
+            return self._verified_claims(response.json()["id_token"])["sub"]
         except (requests.RequestException, GoogleAuthError, ValueError, KeyError, TypeError) as error:
-            # Only the class: the message can contain the code or the token.
-            LOGGER.warning("Google sign-in failed with %s", type(error).__name__)
-            raise ApiError(400, ErrorCode.SIGN_IN_FAILED, "Google sign-in failed") from None
+            raise _google_error(error) from None
+
+    def verified_id_token_subject(self, token: str, nonce: str) -> str:
+        """Returns the subject of an ID token, which must have been issued for this nonce."""
+        try:
+            claims = self._verified_claims(token)
+            if claims["nonce"] != nonce:
+                raise ValueError("The ID token has another nonce")
+            return claims["sub"]
+        except (GoogleAuthError, ValueError, KeyError) as error:
+            raise _google_error(error) from None
 
 
 def google_sign_in_from_environment():
@@ -127,7 +145,7 @@ class SignInService:
 
     @_redirect_errors
     def callback(self, request: Request, session, code, state, error):
-        """Signs the browser in with the linked identity Google verified, then rotates its token."""
+        """Signs the browser in after Google redirected it back."""
         if error is not None:
             return self._finish("/")
         google = self._google()
@@ -135,6 +153,19 @@ class SignInService:
         if not (code and state and verifier and secrets.compare_digest(saved_state.encode(), state.encode())):
             raise ApiError(400, ErrorCode.SIGN_IN_FAILED, "Sign-in state is missing or does not match")
         subject = google.verified_subject(code, verifier)
+        response = self._finish("/")
+        if self._sign_in(request, response, session, subject).first_sign_in:
+            response.headers["location"] = "/?signed_in=new"
+        return response
+
+    def sign_in_with_id_token(self, request: Request, response: Response, session, token):
+        """Signs an app installation in. The nonce ties the ID token to its current session cookie, which signing in
+        replaces, so an ID token works once and only for the installation that asked for it."""
+        subject = self._google().verified_id_token_subject(token, nonce=cookie_token_hash(request))
+        return self._sign_in(request, response, session, subject)
+
+    def _sign_in(self, request, response, session, subject):
+        """Signs the player session in with the linked identity Google verified, then rotates its token."""
         browser = player_session(session, request, lock=True)
         identity = session.get(LinkedIdentity, (PROVIDER, subject))
         try:
@@ -142,14 +173,13 @@ class SignInService:
                 self._claim(session, browser, subject)
             else:
                 self._switch(session, browser, identity.player_id)
-            response = self._finish("/?signed_in=new" if identity is None else "/")
             browser.token_hash = set_session_cookie(self.context, response)
             session.commit()
         except IntegrityError:
             # Another sign-in changed the same players first.
             session.rollback()
             raise ApiError(409, ErrorCode.SIGN_IN_FAILED, "Sign-in conflicted with another sign-in") from None
-        return response
+        return SignInOutput(**session_output(session, browser).model_dump(), first_sign_in=identity is None)
 
     def _claim(self, session, browser, subject):
         """A new linked identity claims the browser's anonymous player, and the browser gets a new one."""

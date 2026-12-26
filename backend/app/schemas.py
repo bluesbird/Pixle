@@ -25,6 +25,11 @@ class SkipInput(BaseModel):
     request_id: UUID
 
 
+class IdTokenInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id_token: str
+
+
 class UsernameInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     username: str  # No limits here: clean_username decides, so the player learns what a username may be.
@@ -71,6 +76,10 @@ class SessionOutput(BaseModel):
     status: str
     signed_in: bool
     username: str | None  # The signed-in player's username; None while not signed in.
+
+
+class SignInOutput(SessionOutput):
+    first_sign_in: bool  # Whether the linked identity is new, so the username was just chosen at random.
 
 
 class DailyRecordOutput(BaseModel):

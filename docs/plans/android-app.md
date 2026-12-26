@@ -74,7 +74,7 @@ Versions: the latest stable ones when step 3 starts, pinned in `gradle/libs.vers
 
 ## Step 2: Backend for the app
 
-- [ ] Open
+- [x] **Done**
 
 **Google sign-in with an ID token.** `POST /api/sign-in/google/token` with `{ id_token }`:
 

@@ -106,6 +106,7 @@ const MESSAGES_BY_CODE: Partial<Record<string, string>> = {
   username_invalid: "Use 3 to 20 letters or digits, with single spaces between words.",
   username_not_allowed: "This username is not allowed. Please choose another one.",
   username_taken: "Another player already has this username. Try a different one.",
+  app_outdated: "This version of Pixle is too old. Please update the app.",
 };
 
 /** Fallbacks for responses without a known code, such as from a proxy. */

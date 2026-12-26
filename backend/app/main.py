@@ -27,6 +27,16 @@ LOGGER = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parents[2]
 # Histogram buckets shared with Mnemo, so both apps' dashboards work alike.
 LATENCY_BUCKETS = (0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30)
+# The lowest version code of the Android app that the API still answers.
+MIN_APP_VERSION = 1
+
+
+def _is_outdated_app(request: Request):
+    try:
+        return int(request.headers["X-Pixle-App-Version"]) < MIN_APP_VERSION
+    except (KeyError, ValueError):
+        # The website sends no version, and an unreadable one counts as none.
+        return False
 
 
 def create_app(engine=None, today=None, secure_cookie=None, google=None):
@@ -62,7 +72,13 @@ def create_app(engine=None, today=None, secure_cookie=None, google=None):
 
     @app.middleware("http")
     async def private_responses(request, call_next):
-        response = await call_next(request)
+        if _is_outdated_app(request):
+            # An ApiError raised in a middleware would not reach its handler below.
+            response = JSONResponse(status_code=426, content={
+                "detail": "This version of the app is too old", "code": ErrorCode.APP_OUTDATED,
+            })
+        else:
+            response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response

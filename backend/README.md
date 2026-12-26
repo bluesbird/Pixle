@@ -122,6 +122,7 @@ are not mounted as static files.
 | `POST /api/session` | Create or reuse a player session; returns `{status, signed_in, username}` |
 | `GET /api/sign-in/google` | Start a Google sign-in (a browser navigation, answered with a redirect) |
 | `GET /api/sign-in/google/callback` | Finish a Google sign-in; Google redirects the browser here |
+| `POST /api/sign-in/google/token` | Sign in with an ID token, for the Android app; returns `{status, signed_in, username, first_sign_in}` |
 | `POST /api/sign-out` | Play as the browser's anonymous player again (204) |
 | `POST /api/me/username` | Change the signed-in player's username; returns `{status, signed_in, username}` |
 | `POST /api/me/delete` | Delete the signed-in player with their games, linked identity and username (204) |
@@ -159,6 +160,13 @@ responsibility; this service does not mount the repository. Public manifests and
 guessable finer-level URLs are not a cheat-proof reveal boundary.
 Keep linked image credits accessible in the UI.
 
+## App versions
+
+The Android app sends its version code as `X-Pixle-App-Version` with every request.
+Below `MIN_APP_VERSION` in `backend/app/main.py`, the API answers 426 with
+`app_outdated`. Requests without the header, such as the website's, or with an
+unreadable one are never refused.
+
 ## Sign-in with Google
 
 Signing in attaches a Google account to a player as its linked identity, so the
@@ -187,11 +195,22 @@ Set all three variables to turn sign-in on:
   Vite dev server. Google must list `PUBLIC_URL` + `/api/sign-in/google/callback`
   as an authorized redirect URI.
 
-With none of them set, the sign-in routes redirect to
-`/?sign_in_error=sign_in_unavailable`. With only some set, the API refuses to start.
-The sign-in routes never answer with JSON: every outcome is a redirect to `/`,
-with `?signed_in=new` after a first sign-in or `?sign_in_error=<code>` after a
-failure.
+With none of them set, signing in fails with `sign_in_unavailable`. With only some
+set, the API refuses to start.
+The website's two sign-in routes never answer with JSON: every outcome is a redirect
+to `/`, with `?signed_in=new` after a first sign-in or `?sign_in_error=<code>` after
+a failure.
+
+The Android app gets an ID token from Google itself and sends it to
+`POST /api/sign-in/google/token` as `{"id_token": "..."}`. It needs a player session
+and must ask Google for the token with:
+
+- `GOOGLE_CLIENT_ID` as the server client ID, so the token has the audience the API checks.
+- The SHA-256 of its session cookie's value, as lowercase hex, as the nonce. Signing in
+  replaces the cookie, so an ID token works once and only for the installation that asked for it.
+
+The answer is JSON: the fields of `POST /api/session` plus `first_sign_in`, or an error
+with `sign_in_failed` or `sign_in_unavailable`.
 
 Example request body (use a new UUID for every distinct guess):
 

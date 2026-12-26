@@ -24,6 +24,7 @@ class ErrorCode(StrEnum):
     USERNAME_INVALID = "username_invalid"
     USERNAME_NOT_ALLOWED = "username_not_allowed"
     USERNAME_TAKEN = "username_taken"
+    APP_OUTDATED = "app_outdated"
 
 
 class ApiError(HTTPException):
