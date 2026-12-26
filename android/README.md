@@ -2,7 +2,8 @@
 
 Kotlin and Jetpack Compose, one Gradle module. The app shares only the HTTP API with the
 website; `docs/adr/0002-native-android-app.md` says why, and `docs/plans/android-app.md`
-what is built and what is still open. The four tabs are placeholders for now.
+what is built and what is still open. The Daily tab works; the other three are placeholders
+for now.
 
 ## Set up
 
@@ -49,9 +50,11 @@ The code is in `app/src/main/java/org/bluesbird/pixle/`.
 | File or folder | Job |
 |---|---|
 | `PixleApp.kt` | Creates the objects that live as long as the app |
+| `Settings.kt` | What the app remembers whoever plays, such as that "How to play" was seen |
 | `MainActivity.kt` | The four tabs, the logo and the `?` |
 | `api/` | `PixleApi`, the only network code, with the response models, the error messages and the cookie storage |
-| `ui/` | Screens and ViewModels |
+| `game/` | The game rules, `GamePlayer`, which plays one game against the API, and the storage of the pending guess. Never imports from `ui/` |
+| `ui/` | Screens and ViewModels, with a folder for each finished tab. `ui/components/` holds what the screens share, such as the mosaic card and the guess form |
 | `ui/theme/` | Colours and type, taken from `frontend/src/style.css` |
 
 ## Player session
@@ -59,7 +62,19 @@ The code is in `app/src/main/java/org/bluesbird/pixle/`.
 - On start the app sends `POST /api/session` and keeps the `pixle_session` cookie as a
   browser does. If the server refuses the stored cookie with `session_required`, the app
   deletes it and starts a new player session, once.
-- The cookie has a file of its own, `datastore/session.preferences_pb`, which is excluded
+- The cookie and the pending guess are in `datastore/session.preferences_pb`, which is excluded
   from cloud backup and device transfer. Otherwise two phones would share one player session.
 - Every request carries the version code as `X-Pixle-App-Version`. When the server answers
   `app_outdated`, "Please update Pixle" replaces the whole app.
+
+## Daily game
+
+- A guess or skip is saved with its `request_id` before it is sent, and dropped once the server
+  has given a final answer: success, 401, 404, 409 or 422. Until then it is offered for retry
+  with the same `request_id`, also after a restart. It is dropped when the daily game it belongs
+  to is finished or no longer today's.
+- The app loads the new daily puzzle when it returns to the foreground on a new UTC date, and
+  when a guess is answered with `not_todays_puzzle`.
+- While the guess field has the focus, the mosaic, the field and the suggestions share the height
+  above the keyboard, and everything else is hidden. Room for the suggestions is reserved only
+  while the field has text. Closing the keyboard ends this.

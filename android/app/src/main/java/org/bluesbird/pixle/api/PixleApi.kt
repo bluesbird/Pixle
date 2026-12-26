@@ -7,9 +7,12 @@ import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.header
 import io.ktor.client.request.request
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
+import io.ktor.http.content.TextContent
 import io.ktor.http.isSuccess
 import java.io.IOException
 import kotlinx.coroutines.delay
@@ -18,6 +21,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 private const val TIMEOUT_MS = 20_000L
 
@@ -33,7 +39,9 @@ class PixleApi(
 ) {
     // The API can add fields without breaking installed versions.
     private val json = Json { ignoreUnknownKeys = true }
-    private val client = HttpClient(engine) {
+
+    /** Also loads the images, because those of practice games need the session cookie. */
+    val client = HttpClient(engine) {
         install(HttpCookies) { storage = sessionCookie }
         install(HttpTimeout) {
             requestTimeoutMillis = TIMEOUT_MS
@@ -60,15 +68,32 @@ class PixleApi(
 
     suspend fun people(): List<Person> = get("/api/people")
 
+    suspend fun dailyGame(): Game = get("/api/puzzles/daily")
+
+    suspend fun dailyRecord(): DailyRecord = get("/api/daily-record")
+
+    suspend fun guess(date: String, name: String, requestId: String): Game =
+        post("/api/puzzles/$date/guesses", buildJsonObject {
+            put("guess", name)
+            put("request_id", requestId)
+        })
+
+    suspend fun skip(date: String, requestId: String): Game =
+        post("/api/puzzles/$date/skip", buildJsonObject { put("request_id", requestId) })
+
     private suspend inline fun <reified T> get(path: String): T = decode(send(HttpMethod.Get, path, maxTries = 3))
 
-    private suspend inline fun <reified T> post(path: String): T = decode(send(HttpMethod.Post, path, maxTries = 1))
+    private suspend inline fun <reified T> post(path: String, input: JsonObject? = null): T =
+        decode(send(HttpMethod.Post, path, maxTries = 1, input))
 
-    private suspend fun send(method: HttpMethod, path: String, maxTries: Int): String {
+    private suspend fun send(method: HttpMethod, path: String, maxTries: Int, input: JsonObject? = null): String {
         var tries = 1
         while (true) {
             try {
-                val response = client.request(path) { this.method = method }
+                val response = client.request(path) {
+                    this.method = method
+                    if (input != null) setBody(TextContent(input.toString(), ContentType.Application.Json))
+                }
                 val body = response.bodyAsText()
                 if (!response.status.isSuccess()) throw apiError(response, body)
                 return body

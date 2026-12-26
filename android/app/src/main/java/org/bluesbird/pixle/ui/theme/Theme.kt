@@ -6,6 +6,8 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 
@@ -55,6 +57,23 @@ private val DarkColors = darkColorScheme(
     onErrorContainer = Color(0xFFF2D8CA),
 )
 
+/** The website's colours that Material has no role for. */
+class PixleColors(val correct: Color, val usedGuess: Color, val winStreak: Color)
+
+private val LightPixleColors = PixleColors(
+    correct = Color(0xFF3D6947),
+    usedGuess = Color(0xFFA97960),
+    winStreak = Color(0xFFD9682B),
+)
+
+private val DarkPixleColors = PixleColors(
+    correct = Color(0xFF6DAF7B),
+    usedGuess = Color(0xFFA97960),
+    winStreak = Color(0xFFF08A4B),
+)
+
+val LocalPixleColors = staticCompositionLocalOf { LightPixleColors }
+
 private val PixleTypography = Typography().run {
     copy(headlineSmall = headlineSmall.copy(fontWeight = FontWeight.Bold))
 }
@@ -62,9 +81,12 @@ private val PixleTypography = Typography().run {
 /** Follows the system's light or dark theme. */
 @Composable
 fun PixleTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors,
-        typography = PixleTypography,
-        content = content,
-    )
+    val isDark = isSystemInDarkTheme()
+    CompositionLocalProvider(LocalPixleColors provides if (isDark) DarkPixleColors else LightPixleColors) {
+        MaterialTheme(
+            colorScheme = if (isDark) DarkColors else LightColors,
+            typography = PixleTypography,
+            content = content,
+        )
+    }
 }

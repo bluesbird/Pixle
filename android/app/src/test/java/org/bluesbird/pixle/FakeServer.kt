@@ -29,7 +29,9 @@ class FakeServer(
 ) {
     /** Every request, also those that `handler` fails; the engine's own history leaves them out. */
     val requests = mutableListOf<HttpRequestData>()
-    private val cookieStore = InMemoryDataStore()
+
+    /** What the app has saved for its player session. */
+    val sessionStore = InMemoryDataStore()
     private val engine = MockEngine(MockEngineConfig().apply {
         dispatcher = StandardTestDispatcher(scope.testScheduler)
         addHandler { request ->
@@ -39,10 +41,10 @@ class FakeServer(
     })
 
     /** Starts the app, or starts it again with the cookie it stored before. */
-    fun startApp() = PixleApi(engine, BASE_URL, appVersion = 7, SessionCookieStorage(cookieStore, BASE_URL))
+    fun startApp() = PixleApi(engine, BASE_URL, appVersion = 7, SessionCookieStorage(sessionStore, BASE_URL))
 }
 
-private class InMemoryDataStore : DataStore<Preferences> {
+class InMemoryDataStore : DataStore<Preferences> {
     override val data = MutableStateFlow(emptyPreferences())
 
     override suspend fun updateData(transform: suspend (Preferences) -> Preferences) =

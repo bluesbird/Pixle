@@ -7,15 +7,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -27,17 +23,17 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -50,6 +46,10 @@ import org.bluesbird.pixle.ui.HowToPlayDialog
 import org.bluesbird.pixle.ui.OutdatedScreen
 import org.bluesbird.pixle.ui.SessionState
 import org.bluesbird.pixle.ui.SessionViewModel
+import org.bluesbird.pixle.ui.components.Centered
+import org.bluesbird.pixle.ui.components.LoadFailure
+import org.bluesbird.pixle.ui.daily.DailyScreen
+import org.bluesbird.pixle.ui.daily.DailyViewModel
 import org.bluesbird.pixle.ui.theme.PixleTheme
 
 private enum class Tab(val route: String, val label: String, @param:DrawableRes val icon: Int) {
@@ -63,27 +63,32 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val api = (application as PixleApp).api
+        val app = application as PixleApp
         setContent {
             PixleTheme {
-                val isOutdated by api.isOutdated.collectAsStateWithLifecycle()
-                if (isOutdated) OutdatedScreen() else Tabs(viewModel { SessionViewModel(api) })
+                val isOutdated by app.api.isOutdated.collectAsStateWithLifecycle()
+                if (isOutdated) OutdatedScreen() else Tabs(app, viewModel { SessionViewModel(app.api) })
             }
         }
     }
 }
 
 @Composable
-private fun Tabs(sessionViewModel: SessionViewModel) {
+private fun Tabs(app: PixleApp, sessionViewModel: SessionViewModel) {
     val sessionState by sessionViewModel.state.collectAsStateWithLifecycle()
     val navController = rememberNavController()
     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
     var showHowTo by rememberSaveable { mutableStateOf(false) }
+    var isTyping by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        if (app.settings.markHowToSeen()) showHowTo = true
+    }
 
     Scaffold(
-        topBar = { TopBar(onShowHowTo = { showHowTo = true }) },
+        topBar = { if (!isTyping) TopBar(onShowHowTo = { showHowTo = true }) },
         bottomBar = {
-            NavigationBar {
+            if (!isTyping) NavigationBar {
                 Tab.entries.forEach { tab ->
                     NavigationBarItem(
                         selected = currentRoute == tab.route,
@@ -101,16 +106,24 @@ private fun Tabs(sessionViewModel: SessionViewModel) {
             }
         },
     ) { padding ->
-        NavHost(navController, startDestination = Tab.DAILY.route, Modifier.padding(padding)) {
+        NavHost(
+            navController,
+            startDestination = Tab.DAILY.route,
+            Modifier.padding(padding).consumeWindowInsets(padding).imePadding(),
+        ) {
             Tab.entries.forEach { tab ->
                 composable(tab.route) {
                     when (val state = sessionState) {
                         SessionState.Loading -> Centered { CircularProgressIndicator() }
-                        is SessionState.Failed -> Centered {
-                            Text(state.message, textAlign = TextAlign.Center)
-                            Button(onClick = sessionViewModel::start) { Text("Try again") }
+                        is SessionState.Failed -> LoadFailure(state.message, onRetry = sessionViewModel::start)
+                        is SessionState.Ready -> when (tab) {
+                            Tab.DAILY -> DailyScreen(
+                                viewModel { DailyViewModel(app.api, app.pendingGuesses) },
+                                isTyping,
+                                onTypingChange = { isTyping = it },
+                            )
+                            else -> Placeholder(tab)
                         }
-                        is SessionState.Ready -> Placeholder(tab)
                     }
                 }
             }
@@ -143,16 +156,5 @@ private fun Placeholder(tab: Tab) {
     Centered {
         Text(tab.label, style = MaterialTheme.typography.headlineSmall)
         Text("Coming soon.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun Centered(content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        Column(
-            Modifier.widthIn(max = 550.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) { content() }
     }
 }

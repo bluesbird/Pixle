@@ -109,7 +109,7 @@ Versions: the latest stable ones when step 3 starts, pinned in `gradle/libs.vers
 
 ## Step 4: Daily game
 
-- [ ] Open
+- [ ] Open: built, only the try on a real phone is left
 
 - The mosaic, the progress segments, the guess form with suggestions, skip, guess history, result with target and score, daily record and countdown. Photo credits open in the browser.
 - Port `normalize`, `matchPeople`, `hasGuessed` and `formatCountdown` with the cases from `frontend/tests/game.unit.ts`.
@@ -117,7 +117,7 @@ Versions: the latest stable ones when step 3 starts, pinned in `gradle/libs.vers
 - **Layout with the keyboard closed**, top to bottom: logo and `?`, mosaic card with "Detail 2 / 5" and photo credits, progress segments, field, Skip and "Make a guess", tabs. This fits a normal phone without scrolling. Guess history and daily record follow below.
 - **Layout while typing**, top to bottom: the whole mosaic, one row with the progress segments and "2 / 5", the field with a Guess button inside, the suggestions, the keyboard. Everything else is hidden until the keyboard closes.
   - The suggestions are a vertical list that scrolls, as on the website. It shows about two and a half rows, so that it is clear there are more.
-  - The mosaic takes the height that is left. Its size is set when the keyboard opens, with room kept for the list, so it does not jump with every letter.
+  - The mosaic is as big as the height left allows. Room for the list is reserved only while the field has text, so the mosaic shrinks with the first character and not with every letter. It grows back when the field is empty again or the keyboard closes, but not after tapping a suggestion, because the Guess button would move under the finger. Both changes take a short animation.
   - The keyboard's Go key submits like the Guess button. After a guess the keyboard closes, so the new detail level appears at full size.
 - Build this screen first and try it on a real phone and on a small emulator screen before the rest of the step.
 

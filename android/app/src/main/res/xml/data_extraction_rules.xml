@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12 and later. The session cookie stays on this phone: two phones must not share one player session. -->
+<!-- Android 12 and later. The session cookie and the pending guess stay on this phone: two phones must not share one
+     player session. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="datastore/session.preferences_pb" />
