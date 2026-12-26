@@ -32,12 +32,12 @@ class GamePlayer(private val api: PixleApi, private val pendingGuesses: PendingG
     val state: StateFlow<GameState> = _state.asStateFlow()
 
     /**
-     * Shows the game that `loadGame` returns. A saved guess is offered for retry if it is from the same date and the
+     * Shows the game that `loadGame` returns. A saved guess is offered for retry if it belongs to that game and the
      * game is not finished; otherwise it is dropped, and `notice` is shown.
      */
     suspend fun load(notice: String? = null, loadGame: suspend () -> Game) = call {
         val game = loadGame()
-        val pending = pendingGuesses.load()?.takeIf { it.date == game.date && !game.isFinished }
+        val pending = pendingGuesses.load()?.takeIf { it.gameKey == game.key && !game.isFinished }
         if (pending == null) pendingGuesses.clear()
         _state.update {
             it.copy(
@@ -55,19 +55,26 @@ class GamePlayer(private val api: PixleApi, private val pendingGuesses: PendingG
             if (hasGuessed(game.guesses, name)) {
                 throw ApiError(409, errorText(409, "already_guessed"), "already_guessed")
             }
-            send(PendingGuess(game.date, name, newRequestId()))
+            send(game, PendingGuess(game.key, name, newRequestId()))
         }
     }
 
     suspend fun skip(): Boolean {
         val game = _state.value.game ?: return false
-        return call { send(PendingGuess(game.date, name = null, newRequestId())) }
+        return call { send(game, PendingGuess(game.key, name = null, newRequestId())) }
     }
 
     /** Sends the pending guess again with its original request ID. */
     suspend fun retry(): Boolean {
+        val game = _state.value.game ?: return false
         val pending = _state.value.pending ?: return false
-        return call { send(pending) }
+        return call { send(game, pending) }
+    }
+
+    /** Forgets a game that the server no longer knows, and its pending guess. Keeps `error`, which tells the player. */
+    suspend fun drop() {
+        _state.update { GameState(error = it.error) }
+        pendingGuesses.clear()
     }
 
     fun clearError() = _state.update { it.copy(error = null) }
@@ -75,12 +82,12 @@ class GamePlayer(private val api: PixleApi, private val pendingGuesses: PendingG
     private fun newRequestId() = UUID.randomUUID().toString()
 
     /** Saves the guess, sends it, and drops it once the server has given a final answer. */
-    private suspend fun send(guess: PendingGuess) {
+    private suspend fun send(game: Game, guess: PendingGuess) {
         pendingGuesses.save(guess)
         _state.update { it.copy(pending = guess) }
-        val game = try {
-            if (guess.name == null) api.skip(guess.date, guess.requestId)
-            else api.guess(guess.date, guess.name, guess.requestId)
+        val updatedGame = try {
+            if (guess.name == null) api.skip(game, guess.requestId)
+            else api.guess(game, guess.name, guess.requestId)
         } catch (error: ApiError) {
             if (error.status in FINAL_FAILURES) {
                 pendingGuesses.clear()
@@ -89,7 +96,7 @@ class GamePlayer(private val api: PixleApi, private val pendingGuesses: PendingG
             throw error
         }
         pendingGuesses.clear()
-        _state.update { it.copy(game = game, pending = null) }
+        _state.update { it.copy(game = updatedGame, pending = null) }
     }
 
     private suspend fun call(action: suspend () -> Unit): Boolean {

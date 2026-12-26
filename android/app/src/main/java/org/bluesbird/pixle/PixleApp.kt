@@ -14,10 +14,11 @@ import io.ktor.client.engine.okhttp.OkHttp
 import org.bluesbird.pixle.api.PixleApi
 import org.bluesbird.pixle.api.SessionCookieStorage
 import org.bluesbird.pixle.game.PendingGuessStorage
+import org.bluesbird.pixle.game.PracticeGameStorage
 
 /**
- * Holds what belongs to the player session: its cookie and the pending guess. `backup_rules.xml` and
- * `data_extraction_rules.xml` exclude its file by this name.
+ * Holds what belongs to the player session: its cookie, the running practice game's ID and the pending guesses.
+ * `backup_rules.xml` and `data_extraction_rules.xml` exclude its file by this name.
  */
 private val Context.sessionStore by preferencesDataStore(
     name = "session",
@@ -39,7 +40,9 @@ class PixleApp : Application(), SingletonImageLoader.Factory {
             sessionCookie = SessionCookieStorage(sessionStore, BuildConfig.BASE_URL),
         )
     }
-    val pendingGuesses by lazy { PendingGuessStorage(sessionStore) }
+    val pendingDailyGuess by lazy { PendingGuessStorage(sessionStore, "pending_guess") }
+    val pendingPracticeGuess by lazy { PendingGuessStorage(sessionStore, "pending_practice_guess") }
+    val practiceGame by lazy { PracticeGameStorage(sessionStore) }
     val settings by lazy { Settings(settingsStore) }
 
     @OptIn(ExperimentalCoilApi::class)

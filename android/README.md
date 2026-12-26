@@ -2,8 +2,8 @@
 
 Kotlin and Jetpack Compose, one Gradle module. The app shares only the HTTP API with the
 website; `docs/adr/0002-native-android-app.md` says why, and `docs/plans/android-app.md`
-what is built and what is still open. The Daily tab works; the other three are placeholders
-for now.
+what is built and what is still open. The Daily, Practice and Leaderboard tabs work; Account
+is a placeholder for now.
 
 ## Set up
 
@@ -53,8 +53,8 @@ The code is in `app/src/main/java/org/bluesbird/pixle/`.
 | `Settings.kt` | What the app remembers whoever plays, such as that "How to play" was seen |
 | `MainActivity.kt` | The four tabs, the logo and the `?` |
 | `api/` | `PixleApi`, the only network code, with the response models, the error messages and the cookie storage |
-| `game/` | The game rules, `GamePlayer`, which plays one game against the API, and the storage of the pending guess. Never imports from `ui/` |
-| `ui/` | Screens and ViewModels, with a folder for each finished tab. `ui/components/` holds what the screens share, such as the mosaic card and the guess form |
+| `game/` | The game rules, `GamePlayer`, which plays one game against the API, and the storage of the pending guesses and the practice game's ID. Never imports from `ui/` |
+| `ui/` | Screens and ViewModels, with a folder for each finished tab. `GameViewModel` is the base of the Daily and Practice ViewModels; `ui/components/` holds what the screens share, such as `GameView`, the mosaic card and the guess form |
 | `ui/theme/` | Colours and type, taken from `frontend/src/style.css` |
 
 ## Player session
@@ -62,8 +62,9 @@ The code is in `app/src/main/java/org/bluesbird/pixle/`.
 - On start the app sends `POST /api/session` and keeps the `pixle_session` cookie as a
   browser does. If the server refuses the stored cookie with `session_required`, the app
   deletes it and starts a new player session, once.
-- The cookie and the pending guess are in `datastore/session.preferences_pb`, which is excluded
-  from cloud backup and device transfer. Otherwise two phones would share one player session.
+- The cookie, the running practice game's ID and the pending guesses are in
+  `datastore/session.preferences_pb`, which is excluded from cloud backup and device transfer.
+  Otherwise two phones would share one player session.
 - Every request carries the version code as `X-Pixle-App-Version`. When the server answers
   `app_outdated`, "Please update Pixle" replaces the whole app.
 
@@ -78,3 +79,21 @@ The code is in `app/src/main/java/org/bluesbird/pixle/`.
 - While the guess field has the focus, the mosaic, the field and the suggestions share the height
   above the keyboard, and everything else is hidden. Room for the suggestions is reserved only
   while the field has text. Closing the keyboard ends this.
+
+## Practice
+
+- The player chooses Pixelated or Mosaic. "Play next" starts another game of the same kind, and
+  a button below the guess history starts one of the other kind.
+- The running practice game's ID is saved, so that a restart returns to it. The server forgets
+  practice games after a day without a guess and whenever it restarts. When it answers
+  `practice_not_found`, the app forgets the ID too and offers the choice again.
+- Guesses are saved and retried as in the daily game, but in a place of their own, so that
+  neither tab drops the other's. A practice game is recognised by its ID, never by its `date`,
+  which is only the server's current UTC date.
+
+## Leaderboard
+
+- It reloads whenever the tab comes to the foreground and when the player pulls it down. If that
+  fails, the rows stay and the error appears above them.
+- It shows the rank, username, win streak and points, as the website does on a narrow screen. The
+  player's own row is highlighted. If it is below the top 50, a "…" row marks the ranks left out.

@@ -50,6 +50,10 @@ import org.bluesbird.pixle.ui.components.Centered
 import org.bluesbird.pixle.ui.components.LoadFailure
 import org.bluesbird.pixle.ui.daily.DailyScreen
 import org.bluesbird.pixle.ui.daily.DailyViewModel
+import org.bluesbird.pixle.ui.leaderboard.LeaderboardScreen
+import org.bluesbird.pixle.ui.leaderboard.LeaderboardViewModel
+import org.bluesbird.pixle.ui.practice.PracticeScreen
+import org.bluesbird.pixle.ui.practice.PracticeViewModel
 import org.bluesbird.pixle.ui.theme.PixleTheme
 
 private enum class Tab(val route: String, val label: String, @param:DrawableRes val icon: Int) {
@@ -118,11 +122,20 @@ private fun Tabs(app: PixleApp, sessionViewModel: SessionViewModel) {
                         is SessionState.Failed -> LoadFailure(state.message, onRetry = sessionViewModel::start)
                         is SessionState.Ready -> when (tab) {
                             Tab.DAILY -> DailyScreen(
-                                viewModel { DailyViewModel(app.api, app.pendingGuesses) },
+                                viewModel { DailyViewModel(app.api, app.pendingDailyGuess) },
                                 isTyping,
                                 onTypingChange = { isTyping = it },
                             )
-                            else -> Placeholder(tab)
+                            Tab.PRACTICE -> PracticeScreen(
+                                viewModel { PracticeViewModel(app.api, app.pendingPracticeGuess, app.practiceGame) },
+                                isTyping,
+                                onTypingChange = { isTyping = it },
+                            )
+                            Tab.LEADERBOARD -> LeaderboardScreen(
+                                viewModel { LeaderboardViewModel(app.api) },
+                                state.session.signedIn,
+                            )
+                            Tab.ACCOUNT -> AccountPlaceholder()
                         }
                     }
                 }
@@ -150,11 +163,11 @@ private fun TopBar(onShowHowTo: () -> Unit) {
     )
 }
 
-/** Stands in for a tab's screen until that screen is built. */
+/** Stands in for the Account tab's screen until that screen is built. */
 @Composable
-private fun Placeholder(tab: Tab) {
+private fun AccountPlaceholder() {
     Centered {
-        Text(tab.label, style = MaterialTheme.typography.headlineSmall)
+        Text(Tab.ACCOUNT.label, style = MaterialTheme.typography.headlineSmall)
         Text("Coming soon.", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

@@ -109,7 +109,7 @@ Versions: the latest stable ones when step 3 starts, pinned in `gradle/libs.vers
 
 ## Step 4: Daily game
 
-- [ ] Open: built, only the try on a real phone is left
+- [x] **Done**
 
 - The mosaic, the progress segments, the guess form with suggestions, skip, guess history, result with target and score, daily record and countdown. Photo credits open in the browser.
 - Port `normalize`, `matchPeople`, `hasGuessed` and `formatCountdown` with the cases from `frontend/tests/game.unit.ts`.
@@ -132,7 +132,7 @@ Versions: the latest stable ones when step 3 starts, pinned in `gradle/libs.vers
 
 ## Step 5: Practice and leaderboard
 
-- [ ] Open
+- [x] **Done**
 
 - Practice: choose Pixelated or Mosaic, play, then "Play next". The running game's ID is saved. If the server no longer knows it, the tab shows the choice again.
 - Leaderboard: rank, player with win streak, and points, as in the website's mobile layout, with the player's own row highlighted and the gap row. Pull to refresh.

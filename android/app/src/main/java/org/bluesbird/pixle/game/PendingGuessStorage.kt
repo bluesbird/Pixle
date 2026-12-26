@@ -9,16 +9,19 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
-private val PENDING_GUESS = stringPreferencesKey("pending_guess")
-
-/** A guess that the server has not confirmed yet. `name` is null for a skip. */
+/** A guess that the server has not confirmed yet. `gameKey` is its game's `key`; `name` is null for a skip. */
 @Serializable
-data class PendingGuess(val date: String, val name: String?, val requestId: String)
+data class PendingGuess(val gameKey: String, val name: String?, val requestId: String)
 
-/** Keeps the pending guess across restarts, so that a retry sends the same request ID. */
-class PendingGuessStorage(private val dataStore: DataStore<Preferences>) {
+/**
+ * Keeps the pending guess across restarts, so that a retry sends the same request ID. The daily and the practice game
+ * are saved under a `key` of their own, so that loading one never drops the other's guess.
+ */
+class PendingGuessStorage(private val dataStore: DataStore<Preferences>, key: String) {
+    private val pendingGuess = stringPreferencesKey(key)
+
     suspend fun load(): PendingGuess? {
-        val saved = dataStore.data.first()[PENDING_GUESS] ?: return null
+        val saved = dataStore.data.first()[pendingGuess] ?: return null
         return try {
             Json.decodeFromString<PendingGuess>(saved)
         } catch (_: SerializationException) {
@@ -27,10 +30,10 @@ class PendingGuessStorage(private val dataStore: DataStore<Preferences>) {
     }
 
     suspend fun save(guess: PendingGuess) {
-        dataStore.edit { it[PENDING_GUESS] = Json.encodeToString(guess) }
+        dataStore.edit { it[pendingGuess] = Json.encodeToString(guess) }
     }
 
     suspend fun clear() {
-        dataStore.edit { it.remove(PENDING_GUESS) }
+        dataStore.edit { it.remove(pendingGuess) }
     }
 }

@@ -9,6 +9,7 @@ import org.bluesbird.pixle.api.Game
 import org.bluesbird.pixle.api.GameStatus
 import org.bluesbird.pixle.api.Guess
 import org.bluesbird.pixle.api.Person
+import org.bluesbird.pixle.api.PracticeKind
 
 // The same rules as in frontend/src/game.ts.
 
@@ -16,6 +17,12 @@ const val MAX_SUGGESTIONS = 7
 private val NOT_IN_NAMES = Regex("[^\\p{L}\\p{N}]+")
 
 val Game.isFinished get() = status != GameStatus.PLAYING
+
+/** Identifies one game: the daily game of a date, or one practice game. */
+val Game.key get() = practiceId ?: date
+
+/** The kind of a practice game. Means nothing for a daily game. */
+val Game.practiceKind get() = if (puzzleId.startsWith("practice-")) PracticeKind.PIXELATED else PracticeKind.MOSAIC
 
 /** Drops case, accents, punctuation and spacing. */
 fun normalize(value: String): String =

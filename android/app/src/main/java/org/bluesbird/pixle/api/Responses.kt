@@ -15,10 +15,14 @@ data class Session(
 @Serializable
 data class Person(val id: String, val name: String)
 
-/** The server sends the target, its portrait and the score only once the game is finished. */
+/** The server sends the target, its portrait and a daily game's score only once the game is finished. */
 @Serializable
 data class Game(
+    /** A daily game's date. For a practice game, only the server's current UTC date. */
     val date: String,
+    @SerialName("puzzle_id") val puzzleId: String,
+    /** The practice game's ID; null for a daily game. */
+    @SerialName("practice_id") val practiceId: String? = null,
     val status: GameStatus,
     @SerialName("guesses_used") val guessesUsed: Int,
     @SerialName("max_guesses") val maxGuesses: Int,
@@ -54,6 +58,22 @@ data class Guess(
 data class DailyRecord(
     val played: Int,
     val won: Int,
+    @SerialName("total_score") val totalScore: Int,
+    @SerialName("win_streak") val winStreak: Int,
+)
+
+@Serializable
+data class Leaderboard(
+    /** The top 50 by rank, then the player's own row if it ranks below them. */
+    val rows: List<LeaderboardRow>,
+    /** The signed-in player's rank; null for an anonymous player or without a finished daily game. */
+    @SerialName("own_rank") val ownRank: Int?,
+)
+
+@Serializable
+data class LeaderboardRow(
+    val rank: Int,
+    val username: String,
     @SerialName("total_score") val totalScore: Int,
     @SerialName("win_streak") val winStreak: Int,
 )

@@ -30,6 +30,12 @@ private const val TIMEOUT_MS = 20_000L
 /** A failed API call. `status` is 0 when no answer arrived; `message` can be shown to the player. */
 class ApiError(val status: Int, override val message: String, val code: String? = null) : Exception(message)
 
+/** The kinds of practice games, with their names in the API's paths. */
+enum class PracticeKind(val path: String) {
+    PIXELATED("pixelated"),
+    MOSAIC("mosaic"),
+}
+
 /** The app's only network code. Writes are sent once; reads retry when the connection fails. */
 class PixleApi(
     engine: HttpClientEngine,
@@ -72,14 +78,23 @@ class PixleApi(
 
     suspend fun dailyRecord(): DailyRecord = get("/api/daily-record")
 
-    suspend fun guess(date: String, name: String, requestId: String): Game =
-        post("/api/puzzles/$date/guesses", buildJsonObject {
+    suspend fun practiceGame(practiceId: String): Game = get("/api/practice/$practiceId")
+
+    suspend fun startPractice(kind: PracticeKind): Game = post("/api/practice/${kind.path}")
+
+    suspend fun leaderboard(): Leaderboard = get("/api/leaderboard")
+
+    suspend fun guess(game: Game, name: String, requestId: String): Game =
+        post("${gamePath(game)}/guesses", buildJsonObject {
             put("guess", name)
             put("request_id", requestId)
         })
 
-    suspend fun skip(date: String, requestId: String): Game =
-        post("/api/puzzles/$date/skip", buildJsonObject { put("request_id", requestId) })
+    suspend fun skip(game: Game, requestId: String): Game =
+        post("${gamePath(game)}/skip", buildJsonObject { put("request_id", requestId) })
+
+    private fun gamePath(game: Game) =
+        if (game.practiceId == null) "/api/puzzles/${game.date}" else "/api/practice/${game.practiceId}"
 
     private suspend inline fun <reified T> get(path: String): T = decode(send(HttpMethod.Get, path, maxTries = 3))
 

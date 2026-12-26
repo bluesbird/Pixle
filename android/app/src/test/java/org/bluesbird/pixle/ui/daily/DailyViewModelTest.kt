@@ -18,6 +18,9 @@ import org.bluesbird.pixle.FakeServer
 import org.bluesbird.pixle.api.DailyRecord
 import org.bluesbird.pixle.api.GameStatus
 import org.bluesbird.pixle.game.PendingGuessStorage
+import org.bluesbird.pixle.ui.error
+import org.bluesbird.pixle.ui.game
+import org.bluesbird.pixle.ui.guess
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -256,22 +259,14 @@ class DailyViewModelTest {
         assertEquals(6, viewModel.people.value.size)
     }
 
-    private val DailyViewModel.game get() = checkNotNull(play.value.game)
-    private val DailyViewModel.error get() = checkNotNull(play.value.error).message
-
     private fun TestScope.startServer() = FakeServer(this) { request -> daily.answer(this, request) }
 
     /** Starts the app, or starts it again with what it saved before, and shows the Daily tab. */
     private fun TestScope.startApp(server: FakeServer): DailyViewModel {
-        val viewModel = DailyViewModel(server.startApp(), PendingGuessStorage(server.sessionStore), clock)
+        val pendingGuesses = PendingGuessStorage(server.sessionStore, "pending_guess")
+        val viewModel = DailyViewModel(server.startApp(), pendingGuesses, clock)
         viewModel.loadIfNewDay()
         advanceUntilIdle()
         return viewModel
-    }
-
-    private fun TestScope.guess(viewModel: DailyViewModel, name: String) {
-        viewModel.query.setTextAndPlaceCursorAtEnd(name)
-        viewModel.guess()
-        advanceUntilIdle()
     }
 }

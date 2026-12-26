@@ -57,7 +57,7 @@ import org.bluesbird.pixle.game.GameState
 import org.bluesbird.pixle.game.matchPeople
 import org.bluesbird.pixle.game.normalize
 
-private val ControlShape = RoundedCornerShape(8.dp)
+val ControlShape = RoundedCornerShape(8.dp)
 private val SuggestionHeight = 48.dp
 
 /** Below this window height, the keyboard would leave hardly any room for the mosaic. */
