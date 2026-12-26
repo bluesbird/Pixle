@@ -37,6 +37,7 @@ Caddy serves public mosaics; FastAPI handles guesses and game state. The API als
 | Area | Technologies |
 | --- | --- |
 | Frontend | React, TypeScript, Vite |
+| Android app (in development) | Kotlin, Jetpack Compose |
 | Backend | Python, FastAPI, SQLAlchemy, Alembic |
 | Data | PostgreSQL |
 | Image generation and curation | Pillow, NumPy, OpenCV |
@@ -100,6 +101,7 @@ Open the printed Vite URL. Vite proxies `/api/*` to FastAPI and serves `/puzzles
 ## Project structure
 
 - [`frontend/`](frontend/README.md) — browser game UI and Playwright tests
+- [`android/`](android/README.md) — native Android app, in development
 - [`backend/`](backend/README.md) — API, session/game logic, persistence, migrations
 - [`people/`](people/README.md) — reviewed portrait dataset and provenance metadata
 - [`puzzles/`](puzzles/README.md) — generated public/private puzzle assets and versioning
@@ -112,8 +114,9 @@ Open the printed Vite URL. Vite proxies `/api/*` to FastAPI and serves `/puzzles
   - `npm run build`
   - `npx playwright install chromium`
   - `npm test`
+- Android tests, lint + build (from `android`): `.\gradlew testDebugUnitTest lintDebug assembleDebug`
 
-CI runs backend tests, frontend build, and Playwright checks on pushes/PRs.
+CI runs backend tests, frontend build, Playwright checks, and the Android checks on pushes/PRs.
 
 ## Production deployment
 

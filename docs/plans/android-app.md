@@ -95,7 +95,7 @@ Versions: the latest stable ones when step 3 starts, pinned in `gradle/libs.vers
 
 ## Step 3: App skeleton
 
-- [ ] Open
+- [x] **Done**
 
 - Delete `mobile/`, its two lines in `.gitignore`, and the task about it in `private_docs/TODO.md` (T2). Create `android/` with its own `.gitignore` for build output, `local.properties` and signing keys.
 - The four tabs with placeholder screens, the logo, the `?`, and light and dark themes from the colours in `style.css`.

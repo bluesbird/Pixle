@@ -1,4 +1,5 @@
 *.sh text eol=lf
+android/gradlew text eol=lf
 puzzles/public/**/credits.md text eol=lf
 puzzles/public/**/manifest.json text eol=lf
 puzzles/private/*.json text eol=lf
