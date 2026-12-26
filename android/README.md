@@ -2,8 +2,7 @@
 
 Kotlin and Jetpack Compose, one Gradle module. The app shares only the HTTP API with the
 website; `docs/adr/0002-native-android-app.md` says why, and `docs/plans/android-app.md`
-what is built and what is still open. The Daily, Practice and Leaderboard tabs work; Account
-is a placeholder for now.
+what is built and what is still open. All four tabs work; the daily reminder is still missing.
 
 ## Set up
 
@@ -50,11 +49,11 @@ The code is in `app/src/main/java/org/bluesbird/pixle/`.
 | File or folder | Job |
 |---|---|
 | `PixleApp.kt` | Creates the objects that live as long as the app |
-| `Settings.kt` | What the app remembers whoever plays, such as that "How to play" was seen |
+| `Settings.kt` | What the app remembers whoever plays: the theme, and that "How to play" was seen |
 | `MainActivity.kt` | The four tabs, the logo and the `?` |
 | `api/` | `PixleApi`, the only network code, with the response models, the error messages and the cookie storage |
 | `game/` | The game rules, `GamePlayer`, which plays one game against the API, and the storage of the pending guesses and the practice game's ID. Never imports from `ui/` |
-| `ui/` | Screens and ViewModels, with a folder for each finished tab. `GameViewModel` is the base of the Daily and Practice ViewModels; `ui/components/` holds what the screens share, such as `GameView`, the mosaic card and the guess form |
+| `ui/` | Screens and ViewModels, with a folder for each tab. `SessionViewModel` knows who plays and changes it. `GameViewModel` is the base of the Daily and Practice ViewModels; `ui/components/` holds what the screens share, such as `GameView`, the mosaic card and the guess form |
 | `ui/theme/` | Colours and type, taken from `frontend/src/style.css` |
 
 ## Player session
@@ -65,8 +64,31 @@ The code is in `app/src/main/java/org/bluesbird/pixle/`.
 - The cookie, the running practice game's ID and the pending guesses are in
   `datastore/session.preferences_pb`, which is excluded from cloud backup and device transfer.
   Otherwise two phones would share one player session.
+- `SessionViewModel` holds the ViewModels of the Daily, Practice and Leaderboard tabs for as long as
+  the same player plays. Before signing in, signing out or deleting the account, it ends their calls
+  and drops the pending guesses and the practice game's ID, so that nothing is shown or retried as
+  another player. Afterwards it asks the server who plays, because only the answer may have been
+  lost, and every tab loads again.
 - Every request carries the version code as `X-Pixle-App-Version`. When the server answers
   `app_outdated`, "Please update Pixle" replaces the whole app.
+
+## Sign-in with Google
+
+Android's Credential Manager lets the player pick a Google account and gives the app an ID token,
+which the app sends to the API. [`backend/README.md`](../backend/README.md) describes the endpoint
+and its nonce. Two OAuth clients in the same Google Cloud project are involved:
+
+- The web client, whose ID the app asks for the token with. It is `GOOGLE_CLIENT_ID` in
+  `app/build.gradle.kts` and must be the `GOOGLE_CLIENT_ID` of the API. The ID is public.
+- A client of type Android with the app ID `org.bluesbird.pixle` and the SHA-1 of the key that
+  signed the app. The app never names it, but without it Google refuses to sign in. Every signing
+  key needs its own client.
+
+This prints the SHA-1 of your computer's debug key. `keytool` is in the JDK's `bin` folder:
+
+```powershell
+keytool -list -v -alias androiddebugkey -keystore $HOME\.android\debug.keystore -storepass android
+```
 
 ## Daily game
 

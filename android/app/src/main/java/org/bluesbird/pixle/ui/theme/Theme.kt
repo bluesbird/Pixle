@@ -1,6 +1,5 @@
 package org.bluesbird.pixle.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -78,10 +77,8 @@ private val PixleTypography = Typography().run {
     copy(headlineSmall = headlineSmall.copy(fontWeight = FontWeight.Bold))
 }
 
-/** Follows the system's light or dark theme. */
 @Composable
-fun PixleTheme(content: @Composable () -> Unit) {
-    val isDark = isSystemInDarkTheme()
+fun PixleTheme(isDark: Boolean, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalPixleColors provides if (isDark) DarkPixleColors else LightPixleColors) {
         MaterialTheme(
             colorScheme = if (isDark) DarkColors else LightColors,

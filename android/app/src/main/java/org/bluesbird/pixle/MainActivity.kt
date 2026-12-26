@@ -1,12 +1,15 @@
 package org.bluesbird.pixle
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -46,6 +49,8 @@ import org.bluesbird.pixle.ui.HowToPlayDialog
 import org.bluesbird.pixle.ui.OutdatedScreen
 import org.bluesbird.pixle.ui.SessionState
 import org.bluesbird.pixle.ui.SessionViewModel
+import org.bluesbird.pixle.ui.account.AccountScreen
+import org.bluesbird.pixle.ui.account.AccountViewModel
 import org.bluesbird.pixle.ui.components.Centered
 import org.bluesbird.pixle.ui.components.LoadFailure
 import org.bluesbird.pixle.ui.daily.DailyScreen
@@ -69,9 +74,23 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val app = application as PixleApp
         setContent {
-            PixleTheme {
+            val theme by app.settings.theme.collectAsStateWithLifecycle(null)
+            val isDark = when (theme) {
+                null -> return@setContent // Not read yet. Drawing now could show the wrong theme first.
+                ThemeChoice.SYSTEM -> isSystemInDarkTheme()
+                ThemeChoice.LIGHT -> false
+                ThemeChoice.DARK -> true
+            }
+            // Keeps the icons in the system bars readable when the app's theme is not the system's.
+            LaunchedEffect(isDark) {
+                val barStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { isDark }
+                enableEdgeToEdge(barStyle, barStyle)
+            }
+            PixleTheme(isDark) {
                 val isOutdated by app.api.isOutdated.collectAsStateWithLifecycle()
-                if (isOutdated) OutdatedScreen() else Tabs(app, viewModel { SessionViewModel(app.api) })
+                if (isOutdated) OutdatedScreen() else Tabs(app, viewModel {
+                    SessionViewModel(app.api, app.pendingDailyGuess, app.pendingPracticeGuess, app.practiceGame)
+                })
             }
         }
     }
@@ -80,6 +99,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun Tabs(app: PixleApp, sessionViewModel: SessionViewModel) {
     val sessionState by sessionViewModel.state.collectAsStateWithLifecycle()
+    // Lives as long as the activity, not as the tab. Otherwise Back would cancel a sign-in or sign-out halfway.
+    val accountViewModel = viewModel { AccountViewModel(app.api, sessionViewModel) }
     val navController = rememberNavController()
     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
     var showHowTo by rememberSaveable { mutableStateOf(false) }
@@ -122,20 +143,22 @@ private fun Tabs(app: PixleApp, sessionViewModel: SessionViewModel) {
                         is SessionState.Failed -> LoadFailure(state.message, onRetry = sessionViewModel::start)
                         is SessionState.Ready -> when (tab) {
                             Tab.DAILY -> DailyScreen(
-                                viewModel { DailyViewModel(app.api, app.pendingDailyGuess) },
+                                viewModel(state.tabs) { DailyViewModel(app.api, app.pendingDailyGuess) },
                                 isTyping,
                                 onTypingChange = { isTyping = it },
                             )
                             Tab.PRACTICE -> PracticeScreen(
-                                viewModel { PracticeViewModel(app.api, app.pendingPracticeGuess, app.practiceGame) },
+                                viewModel(state.tabs) {
+                                    PracticeViewModel(app.api, app.pendingPracticeGuess, app.practiceGame)
+                                },
                                 isTyping,
                                 onTypingChange = { isTyping = it },
                             )
                             Tab.LEADERBOARD -> LeaderboardScreen(
-                                viewModel { LeaderboardViewModel(app.api) },
+                                viewModel(state.tabs) { LeaderboardViewModel(app.api) },
                                 state.session.signedIn,
                             )
-                            Tab.ACCOUNT -> AccountPlaceholder()
+                            Tab.ACCOUNT -> AccountScreen(accountViewModel, state.session, app.settings)
                         }
                     }
                 }
@@ -161,13 +184,4 @@ private fun TopBar(onShowHowTo: () -> Unit) {
             }
         },
     )
-}
-
-/** Stands in for the Account tab's screen until that screen is built. */
-@Composable
-private fun AccountPlaceholder() {
-    Centered {
-        Text(Tab.ACCOUNT.label, style = MaterialTheme.typography.headlineSmall)
-        Text("Coming soon.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
 }

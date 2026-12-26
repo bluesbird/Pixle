@@ -72,6 +72,24 @@ class PixleApi(
         post("/api/session")
     }
 
+    /** The nonce that `signIn` needs in the ID token. It ties the token to the current session cookie. */
+    suspend fun signInNonce(): String = sessionCookie.tokenHash()
+
+    /** Signs in with an ID token from Google. The server replaces the session cookie. */
+    suspend fun signIn(idToken: String): SignIn =
+        post("/api/sign-in/google/token", buildJsonObject { put("id_token", idToken) })
+
+    suspend fun signOut() {
+        send(HttpMethod.Post, "/api/sign-out", maxTries = 1)
+    }
+
+    suspend fun changeUsername(username: String): Session =
+        post("/api/me/username", buildJsonObject { put("username", username) })
+
+    suspend fun deleteAccount() {
+        send(HttpMethod.Post, "/api/me/delete", maxTries = 1)
+    }
+
     suspend fun people(): List<Person> = get("/api/people")
 
     suspend fun dailyGame(): Game = get("/api/puzzles/daily")

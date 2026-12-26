@@ -140,7 +140,7 @@ Versions: the latest stable ones when step 3 starts, pinned in `gradle/libs.vers
 
 ## Step 6: Sign-in and account
 
-- [ ] Open
+- [x] **Done**
 
 - **(you)** In the existing Google Cloud project, add an OAuth client of type Android with the app ID and the debug key's SHA-1. I'll give you the value.
 - Account tab, anonymous: sign in with Google, theme, About. Signed in: also the username, change username, sign out, and delete account with the 5-second countdown.

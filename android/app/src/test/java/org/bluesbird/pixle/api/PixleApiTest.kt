@@ -64,6 +64,17 @@ class PixleApiTest {
     }
 
     @Test
+    fun `signs out and deletes the account although the answers are empty`() = runTest {
+        val server = FakeServer(this) { json("", 204) }
+        val api = server.startApp()
+        api.signOut()
+        api.deleteAccount()
+
+        assertEquals(listOf("/api/sign-out", "/api/me/delete"), server.requests.map { it.url.encodedPath })
+        assertTrue(server.requests.all { it.method == HttpMethod.Post })
+    }
+
+    @Test
     fun `sends the app version with every request`() = runTest {
         val server = FakeServer(this) { request ->
             json(if (request.method == HttpMethod.Get) "[]" else ANONYMOUS_SESSION)

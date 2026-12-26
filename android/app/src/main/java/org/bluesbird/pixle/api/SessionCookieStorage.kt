@@ -8,6 +8,7 @@ import io.ktor.client.plugins.cookies.CookiesStorage
 import io.ktor.http.Cookie
 import io.ktor.http.CookieEncoding
 import io.ktor.http.Url
+import java.security.MessageDigest
 import kotlinx.coroutines.flow.first
 
 private const val COOKIE = "pixle_session"
@@ -29,6 +30,12 @@ class SessionCookieStorage(private val dataStore: DataStore<Preferences>, baseUr
 
     suspend fun clear() {
         dataStore.edit { it.remove(TOKEN) }
+    }
+
+    /** The SHA-256 of the cookie's token in lowercase hex. If there is no cookie, it matches nothing on the server. */
+    suspend fun tokenHash(): String {
+        val token = dataStore.data.first()[TOKEN].orEmpty()
+        return MessageDigest.getInstance("SHA-256").digest(token.toByteArray()).toHexString()
     }
 
     override fun close() = Unit

@@ -12,6 +12,13 @@ data class Session(
     val username: String?,
 )
 
+/** Who plays after a sign-in comes from `Session`. */
+@Serializable
+data class SignIn(
+    /** Whether the linked identity is new, so that the username was just chosen at random. */
+    @SerialName("first_sign_in") val firstSignIn: Boolean,
+)
+
 @Serializable
 data class Person(val id: String, val name: String)
 

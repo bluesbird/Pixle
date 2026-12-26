@@ -16,6 +16,11 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
+        // The web client's ID, which the API checks ID tokens for. It is public.
+        buildConfigField(
+            "String", "GOOGLE_CLIENT_ID",
+            "\"313809820622-dsc9ql4jer4u3tvi7fl36rid8aq1tlfj.apps.googleusercontent.com\"",
+        )
     }
 
     buildTypes {
@@ -44,7 +49,10 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.ktor)
     implementation(libs.compose.material3)
+    implementation(libs.credentials)
+    implementation(libs.credentials.play.services.auth)
     implementation(libs.datastore.preferences)
+    implementation(libs.googleid)
     implementation(libs.ktor.client.okhttp)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.viewmodel.compose)

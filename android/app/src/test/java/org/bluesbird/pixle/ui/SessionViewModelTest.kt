@@ -11,6 +11,8 @@ import kotlinx.coroutines.test.setMain
 import org.bluesbird.pixle.ANONYMOUS_SESSION
 import org.bluesbird.pixle.FakeServer
 import org.bluesbird.pixle.api.Session
+import org.bluesbird.pixle.game.PendingGuessStorage
+import org.bluesbird.pixle.game.PracticeGameStorage
 import org.bluesbird.pixle.json
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -32,16 +34,19 @@ class SessionViewModelTest {
         val server = FakeServer(this) {
             if (online) json(ANONYMOUS_SESSION) else throw IOException("offline")
         }
-        val viewModel = SessionViewModel(server.startApp())
+        val viewModel = SessionViewModel(
+            server.startApp(),
+            PendingGuessStorage(server.sessionStore, "pending_guess"),
+            PendingGuessStorage(server.sessionStore, "pending_practice_guess"),
+            PracticeGameStorage(server.sessionStore),
+        )
         val failed = viewModel.state.first { it != SessionState.Loading } as SessionState.Failed
         assertTrue(failed.message.contains("Connection interrupted"))
 
         online = true
         viewModel.start()
         assertEquals(SessionState.Loading, viewModel.state.value)
-        assertEquals(
-            SessionState.Ready(Session(signedIn = false, username = null)),
-            viewModel.state.first { it != SessionState.Loading },
-        )
+        val ready = viewModel.state.first { it != SessionState.Loading } as SessionState.Ready
+        assertEquals(Session(signedIn = false, username = null), ready.session)
     }
 }
