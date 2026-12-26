@@ -13,11 +13,14 @@ import coil3.network.ktor3.KtorNetworkFetcherFactory
 import io.ktor.client.engine.okhttp.OkHttp
 import org.bluesbird.pixle.api.PixleApi
 import org.bluesbird.pixle.api.SessionCookieStorage
+import org.bluesbird.pixle.game.FinishedDailyGameStorage
 import org.bluesbird.pixle.game.PendingGuessStorage
 import org.bluesbird.pixle.game.PracticeGameStorage
+import org.bluesbird.pixle.reminder.DailyReminder
 
 /**
- * Holds what belongs to the player session: its cookie, the running practice game's ID and the pending guesses.
+ * Holds what belongs to the player session: its cookie, the running practice game's ID, the pending guesses, and the
+ * date of the daily game last seen, if it was finished.
  * `backup_rules.xml` and `data_extraction_rules.xml` exclude its file by this name.
  */
 private val Context.sessionStore by preferencesDataStore(
@@ -43,7 +46,9 @@ class PixleApp : Application(), SingletonImageLoader.Factory {
     val pendingDailyGuess by lazy { PendingGuessStorage(sessionStore, "pending_guess") }
     val pendingPracticeGuess by lazy { PendingGuessStorage(sessionStore, "pending_practice_guess") }
     val practiceGame by lazy { PracticeGameStorage(sessionStore) }
+    val finishedDailyGame by lazy { FinishedDailyGameStorage(sessionStore) }
     val settings by lazy { Settings(settingsStore) }
+    val dailyReminder by lazy { DailyReminder(this, settings, finishedDailyGame) }
 
     @OptIn(ExperimentalCoilApi::class)
     override fun newImageLoader(context: PlatformContext) = ImageLoader.Builder(context)

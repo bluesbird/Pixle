@@ -11,13 +11,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 
 // The website's colours, from frontend/src/style.css. `surface` is the page; the `surfaceContainer` colours are cards,
-// the tab bar and dialogs. colors.xml repeats the page colours for the window before the first frame.
+// the tab bar and dialogs. The primary and tertiary containers mark what is selected in the time picker. colors.xml
+// repeats the page colours for the window before the first frame.
 private val LightColors = lightColorScheme(
     primary = Color(0xFF334E3C),
     onPrimary = Color(0xFFFFFEF9),
+    primaryContainer = Color(0xFF334E3C),
+    onPrimaryContainer = Color(0xFFFFFEF9),
     secondary = Color(0xFF334E3C),
     secondaryContainer = Color(0xFFE3E8DC),
     onSecondaryContainer = Color(0xFF233D2C),
+    tertiaryContainer = Color(0xFF334E3C),
+    onTertiaryContainer = Color(0xFFFFFEF9),
     background = Color(0xFFF5F2E9),
     onBackground = Color(0xFF242B26),
     surface = Color(0xFFF5F2E9),
@@ -37,9 +42,13 @@ private val LightColors = lightColorScheme(
 private val DarkColors = darkColorScheme(
     primary = Color(0xFF46566B),
     onPrimary = Color(0xFFF4F6FA),
+    primaryContainer = Color(0xFF46566B),
+    onPrimaryContainer = Color(0xFFF4F6FA),
     secondary = Color(0xFFE7E9ED),
     secondaryContainer = Color(0xFF363D48),
     onSecondaryContainer = Color(0xFFF0F2F6),
+    tertiaryContainer = Color(0xFF46566B),
+    onTertiaryContainer = Color(0xFFF4F6FA),
     background = Color(0xFF191B20),
     onBackground = Color(0xFFE7ECE6),
     surface = Color(0xFF191B20),

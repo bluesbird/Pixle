@@ -2,6 +2,7 @@ package org.bluesbird.pixle
 
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import java.time.LocalTime
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -35,5 +36,21 @@ class SettingsTest {
         dataStore.edit { it[stringPreferencesKey("theme")] = "SEPIA" }
 
         assertEquals(ThemeChoice.SYSTEM, Settings(dataStore).theme.first())
+    }
+
+    @Test
+    fun `the daily reminder is off and set to nine until the player changes it`() = runTest {
+        assertEquals(ReminderSetting(false, LocalTime.of(9, 0)), Settings(InMemoryDataStore()).reminder.first())
+    }
+
+    @Test
+    fun `keeps the daily reminder after a restart, and its time while it is off`() = runTest {
+        val dataStore = InMemoryDataStore()
+        Settings(dataStore).setReminder(ReminderSetting(true, LocalTime.of(18, 45)))
+        val restored = Settings(dataStore).reminder.first()
+        assertEquals(ReminderSetting(true, LocalTime.of(18, 45)), restored)
+
+        Settings(dataStore).setReminder(restored.copy(isOn = false))
+        assertEquals(ReminderSetting(false, LocalTime.of(18, 45)), Settings(dataStore).reminder.first())
     }
 }

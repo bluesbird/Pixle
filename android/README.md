@@ -2,7 +2,7 @@
 
 Kotlin and Jetpack Compose, one Gradle module. The app shares only the HTTP API with the
 website; `docs/adr/0002-native-android-app.md` says why, and `docs/plans/android-app.md`
-what is built and what is still open. All four tabs work; the daily reminder is still missing.
+what is built and what is still open.
 
 ## Set up
 
@@ -49,10 +49,11 @@ The code is in `app/src/main/java/org/bluesbird/pixle/`.
 | File or folder | Job |
 |---|---|
 | `PixleApp.kt` | Creates the objects that live as long as the app |
-| `Settings.kt` | What the app remembers whoever plays: the theme, and that "How to play" was seen |
+| `Settings.kt` | What the app remembers whoever plays: the theme, the daily reminder, and that "How to play" was seen |
 | `MainActivity.kt` | The four tabs, the logo and the `?` |
 | `api/` | `PixleApi`, the only network code, with the response models, the error messages and the cookie storage |
-| `game/` | The game rules, `GamePlayer`, which plays one game against the API, and the storage of the pending guesses and the practice game's ID. Never imports from `ui/` |
+| `game/` | The game rules, `GamePlayer`, which plays one game against the API, and the storage of the pending guesses, the practice game's ID and the date of the finished daily game. Never imports from `ui/` |
+| `reminder/` | Schedules and shows the daily reminder |
 | `ui/` | Screens and ViewModels, with a folder for each tab. `SessionViewModel` knows who plays and changes it. `GameViewModel` is the base of the Daily and Practice ViewModels; `ui/components/` holds what the screens share, such as `GameView`, the mosaic card and the guess form |
 | `ui/theme/` | Colours and type, taken from `frontend/src/style.css` |
 
@@ -61,9 +62,9 @@ The code is in `app/src/main/java/org/bluesbird/pixle/`.
 - On start the app sends `POST /api/session` and keeps the `pixle_session` cookie as a
   browser does. If the server refuses the stored cookie with `session_required`, the app
   deletes it and starts a new player session, once.
-- The cookie, the running practice game's ID and the pending guesses are in
-  `datastore/session.preferences_pb`, which is excluded from cloud backup and device transfer.
-  Otherwise two phones would share one player session.
+- The cookie, the running practice game's ID, the pending guesses and the date of the finished
+  daily game are in `datastore/session.preferences_pb`, which is excluded from cloud backup and
+  device transfer. Otherwise two phones would share one player session.
 - `SessionViewModel` holds the ViewModels of the Daily, Practice and Leaderboard tabs for as long as
   the same player plays. Before signing in, signing out or deleting the account, it ends their calls
   and drops the pending guesses and the practice game's ID, so that nothing is shown or retried as
@@ -96,11 +97,24 @@ keytool -list -v -alias androiddebugkey -keystore $HOME\.android\debug.keystore 
   has given a final answer: success, 401, 404, 409 or 422. Until then it is offered for retry
   with the same `request_id`, also after a restart. It is dropped when the daily game it belongs
   to is finished or no longer today's.
-- The app loads the new daily puzzle when it returns to the foreground on a new UTC date, and
-  when a guess is answered with `not_todays_puzzle`.
+- The app loads the new daily puzzle when it returns to the foreground on a new UTC date, in
+  whichever tab, and when a guess is answered with `not_todays_puzzle`.
 - While the guess field has the focus, the mosaic, the field and the suggestions share the height
   above the keyboard, and everything else is hidden. Room for the suggestions is reserved only
   while the field has text. Closing the keyboard ends this.
+
+## Daily reminder
+
+- It is off until the player turns it on in the Account tab. While Pixle may not send
+  notifications, the switch shows off, whatever is saved.
+- WorkManager runs it at the player's local time, also after a restart of the phone. To save
+  battery, Android may start it later together with other apps' work, on Android 17 up to 31
+  minutes. Each run schedules the next one. So do a change of the setting or of the time zone,
+  and every start of the app, because a phone restored from a backup has the setting but nothing
+  scheduled.
+- It is skipped when the app last saw today's daily game finished. Every tab loads the daily game
+  for this. A daily game finished on the website counts only once the app was opened since.
+- Tapping it opens the Daily tab.
 
 ## Practice
 

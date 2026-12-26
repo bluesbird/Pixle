@@ -1,5 +1,6 @@
 package org.bluesbird.pixle
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -38,6 +39,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -45,6 +47,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ReceiveChannel
 import org.bluesbird.pixle.ui.HowToPlayDialog
 import org.bluesbird.pixle.ui.OutdatedScreen
 import org.bluesbird.pixle.ui.SessionState
@@ -61,6 +65,9 @@ import org.bluesbird.pixle.ui.practice.PracticeScreen
 import org.bluesbird.pixle.ui.practice.PracticeViewModel
 import org.bluesbird.pixle.ui.theme.PixleTheme
 
+/** The intent action that opens the Daily tab in a running app. A fresh start opens it anyway. */
+const val ACTION_OPEN_DAILY = "org.bluesbird.pixle.OPEN_DAILY"
+
 private enum class Tab(val route: String, val label: String, @param:DrawableRes val icon: Int) {
     DAILY("daily", "Daily", R.drawable.ic_daily),
     PRACTICE("practice", "Practice", R.drawable.ic_practice),
@@ -69,6 +76,9 @@ private enum class Tab(val route: String, val label: String, @param:DrawableRes 
 }
 
 class MainActivity : ComponentActivity() {
+    // Buffered, because an activity that is created again gets the intent before `Tabs` can receive it.
+    private val openDaily = Channel<Unit>(Channel.CONFLATED)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -88,16 +98,21 @@ class MainActivity : ComponentActivity() {
             }
             PixleTheme(isDark) {
                 val isOutdated by app.api.isOutdated.collectAsStateWithLifecycle()
-                if (isOutdated) OutdatedScreen() else Tabs(app, viewModel {
+                if (isOutdated) OutdatedScreen() else Tabs(app, openDaily, viewModel {
                     SessionViewModel(app.api, app.pendingDailyGuess, app.pendingPracticeGuess, app.practiceGame)
                 })
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == ACTION_OPEN_DAILY) openDaily.trySend(Unit)
+    }
 }
 
 @Composable
-private fun Tabs(app: PixleApp, sessionViewModel: SessionViewModel) {
+private fun Tabs(app: PixleApp, openDaily: ReceiveChannel<Unit>, sessionViewModel: SessionViewModel) {
     val sessionState by sessionViewModel.state.collectAsStateWithLifecycle()
     // Lives as long as the activity, not as the tab. Otherwise Back would cancel a sign-in or sign-out halfway.
     val accountViewModel = viewModel { AccountViewModel(app.api, sessionViewModel) }
@@ -106,9 +121,17 @@ private fun Tabs(app: PixleApp, sessionViewModel: SessionViewModel) {
     var showHowTo by rememberSaveable { mutableStateOf(false) }
     var isTyping by remember { mutableStateOf(false) }
 
+    fun openTab(tab: Tab) = navController.navigate(tab.route) {
+        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+
     LaunchedEffect(Unit) {
         if (app.settings.markHowToSeen()) showHowTo = true
     }
+    // A phone restored from a backup has the setting, but nothing scheduled.
+    LaunchedEffect(Unit) { app.dailyReminder.schedule() }
 
     Scaffold(
         topBar = { if (!isTyping) TopBar(onShowHowTo = { showHowTo = true }) },
@@ -117,13 +140,7 @@ private fun Tabs(app: PixleApp, sessionViewModel: SessionViewModel) {
                 Tab.entries.forEach { tab ->
                     NavigationBarItem(
                         selected = currentRoute == tab.route,
-                        onClick = {
-                            navController.navigate(tab.route) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
+                        onClick = { openTab(tab) },
                         icon = { Icon(painterResource(tab.icon), contentDescription = null) },
                         label = { Text(tab.label, maxLines = 1) },
                     )
@@ -141,27 +158,47 @@ private fun Tabs(app: PixleApp, sessionViewModel: SessionViewModel) {
                     when (val state = sessionState) {
                         SessionState.Loading -> Centered { CircularProgressIndicator() }
                         is SessionState.Failed -> LoadFailure(state.message, onRetry = sessionViewModel::start)
-                        is SessionState.Ready -> when (tab) {
-                            Tab.DAILY -> DailyScreen(
-                                viewModel(state.tabs) { DailyViewModel(app.api, app.pendingDailyGuess) },
-                                isTyping,
-                                onTypingChange = { isTyping = it },
-                            )
-                            Tab.PRACTICE -> PracticeScreen(
-                                viewModel(state.tabs) {
-                                    PracticeViewModel(app.api, app.pendingPracticeGuess, app.practiceGame)
-                                },
-                                isTyping,
-                                onTypingChange = { isTyping = it },
-                            )
-                            Tab.LEADERBOARD -> LeaderboardScreen(
-                                viewModel(state.tabs) { LeaderboardViewModel(app.api) },
-                                state.session.signedIn,
-                            )
-                            Tab.ACCOUNT -> AccountScreen(accountViewModel, state.session, app.settings)
+                        is SessionState.Ready -> {
+                            val dailyViewModel = viewModel(state.tabs) {
+                                DailyViewModel(app.api, app.pendingDailyGuess, app.finishedDailyGame)
+                            }
+                            // In every tab: after a sign-in or a restart elsewhere, the daily reminder must still learn
+                            // whether today's daily game is finished.
+                            LifecycleStartEffect(dailyViewModel) {
+                                dailyViewModel.loadIfNewDay()
+                                onStopOrDispose {}
+                            }
+                            when (tab) {
+                                Tab.DAILY -> DailyScreen(
+                                    dailyViewModel,
+                                    isTyping,
+                                    onTypingChange = { isTyping = it },
+                                )
+                                Tab.PRACTICE -> PracticeScreen(
+                                    viewModel(state.tabs) {
+                                        PracticeViewModel(app.api, app.pendingPracticeGuess, app.practiceGame)
+                                    },
+                                    isTyping,
+                                    onTypingChange = { isTyping = it },
+                                )
+                                Tab.LEADERBOARD -> LeaderboardScreen(
+                                    viewModel(state.tabs) { LeaderboardViewModel(app.api) },
+                                    state.session.signedIn,
+                                )
+                                Tab.ACCOUNT -> AccountScreen(
+                                    accountViewModel, state.session, app.settings, app.dailyReminder,
+                                )
+                            }
                         }
                     }
                 }
+            }
+        }
+        // Placed after the NavHost, because navigating needs the graph that it sets.
+        LaunchedEffect(openDaily) {
+            while (true) {
+                openDaily.receive()
+                openTab(Tab.DAILY)
             }
         }
     }

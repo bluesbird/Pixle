@@ -5,13 +5,20 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import java.time.LocalTime
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 private val HOW_TO_SEEN = booleanPreferencesKey("how_to_seen")
+private val REMINDER_IS_ON = booleanPreferencesKey("reminder_is_on")
+private val REMINDER_TIME = stringPreferencesKey("reminder_time")
 private val THEME = stringPreferencesKey("theme")
+private val DEFAULT_REMINDER_TIME = LocalTime.of(9, 0)
 
 enum class ThemeChoice { SYSTEM, LIGHT, DARK }
+
+/** The daily reminder comes at `time` in whichever time zone the phone is. */
+data class ReminderSetting(val isOn: Boolean, val time: LocalTime)
 
 /** What the app remembers across restarts, whoever plays. */
 class Settings(private val dataStore: DataStore<Preferences>) {
@@ -22,6 +29,21 @@ class Settings(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setTheme(theme: ThemeChoice) {
         dataStore.edit { it[THEME] = theme.name }
+    }
+
+    val reminder: Flow<ReminderSetting> = dataStore.data.map { saved ->
+        ReminderSetting(
+            isOn = saved[REMINDER_IS_ON] ?: false,
+            time = saved[REMINDER_TIME]?.let(LocalTime::parse) ?: DEFAULT_REMINDER_TIME,
+        )
+    }
+
+    /** Only saves the setting. `DailyReminder.change` also schedules by it. */
+    suspend fun setReminder(setting: ReminderSetting) {
+        dataStore.edit {
+            it[REMINDER_IS_ON] = setting.isOn
+            it[REMINDER_TIME] = setting.time.toString()
+        }
     }
 
     /** Marks "How to play" as seen; returns true the first time. */

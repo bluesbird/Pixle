@@ -17,12 +17,14 @@ import org.bluesbird.pixle.FakeDailyGame
 import org.bluesbird.pixle.FakeServer
 import org.bluesbird.pixle.api.DailyRecord
 import org.bluesbird.pixle.api.GameStatus
+import org.bluesbird.pixle.game.FinishedDailyGameStorage
 import org.bluesbird.pixle.game.PendingGuessStorage
 import org.bluesbird.pixle.ui.error
 import org.bluesbird.pixle.ui.game
 import org.bluesbird.pixle.ui.guess
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -259,12 +261,76 @@ class DailyViewModelTest {
         assertEquals(6, viewModel.people.value.size)
     }
 
+    @Test
+    fun `knows after a win that today's daily game is finished`() = runTest {
+        val server = startServer()
+        val viewModel = startApp(server)
+        assertFalse(isTodayFinished(server))
+        guess(viewModel, "Adele")
+        assertFalse(isTodayFinished(server))
+
+        guess(viewModel, "Albert Einstein")
+        assertTrue(isTodayFinished(server))
+    }
+
+    @Test
+    fun `knows after a loss that today's daily game is finished`() = runTest {
+        val server = startServer()
+        val viewModel = startApp(server)
+        repeat(5) {
+            assertFalse(isTodayFinished(server))
+            viewModel.skip()
+            advanceUntilIdle()
+        }
+
+        assertTrue(isTodayFinished(server))
+    }
+
+    @Test
+    fun `knows after a retry that today's daily game is finished`() = runTest {
+        val server = startServer()
+        val viewModel = startApp(server)
+        daily.losesNextAnswer = true
+        guess(viewModel, "Albert Einstein")
+        assertFalse(isTodayFinished(server))
+
+        viewModel.retry()
+        advanceUntilIdle()
+        assertTrue(isTodayFinished(server))
+    }
+
+    @Test
+    fun `a finished daily game counts only until the UTC date ends`() = runTest {
+        val server = startServer()
+        guess(startApp(server), "Albert Einstein")
+
+        clock.now = Instant.parse("2026-10-28T23:59:59Z")
+        assertTrue(isTodayFinished(server))
+        clock.now = Instant.parse("2026-10-29T00:00:00Z")
+        assertFalse(isTodayFinished(server))
+    }
+
+    @Test
+    fun `learns from loading that today's daily game was finished elsewhere`() = runTest {
+        guess(startApp(startServer()), "Albert Einstein")
+
+        val server = startServer()
+        assertFalse(isTodayFinished(server))
+        startApp(server)
+        assertTrue(isTodayFinished(server))
+    }
+
+    /** What the daily reminder goes by. */
+    private suspend fun isTodayFinished(server: FakeServer) =
+        FinishedDailyGameStorage(server.sessionStore).isTodayFinished(clock.now)
+
     private fun TestScope.startServer() = FakeServer(this) { request -> daily.answer(this, request) }
 
     /** Starts the app, or starts it again with what it saved before, and shows the Daily tab. */
     private fun TestScope.startApp(server: FakeServer): DailyViewModel {
         val pendingGuesses = PendingGuessStorage(server.sessionStore, "pending_guess")
-        val viewModel = DailyViewModel(server.startApp(), pendingGuesses, clock)
+        val finishedDailyGame = FinishedDailyGameStorage(server.sessionStore)
+        val viewModel = DailyViewModel(server.startApp(), pendingGuesses, finishedDailyGame, clock)
         viewModel.loadIfNewDay()
         advanceUntilIdle()
         return viewModel

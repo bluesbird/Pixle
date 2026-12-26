@@ -144,7 +144,7 @@ private fun DeleteDialog(username: String, onDelete: () -> Unit, onClose: () -> 
 }
 
 @Composable
-private fun DismissButton(text: String, onClick: () -> Unit) {
+fun DismissButton(text: String, onClick: () -> Unit) {
     TextButton(
         onClick = onClick,
         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),

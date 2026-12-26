@@ -152,7 +152,7 @@ Versions: the latest stable ones when step 3 starts, pinned in `gradle/libs.vers
 
 ## Step 7: Daily reminder
 
-- [ ] Open
+- [x] **Done**
 
 - A switch and a time in the Account tab, off by default. Turning it on asks for the notification permission (Android 13 and later). If it is refused, the switch goes back to off with a short explanation.
 - Scheduled on the phone with WorkManager, which survives restarts. It may arrive some minutes late, so the app needs no permission for exact alarms.

@@ -13,7 +13,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -28,11 +27,6 @@ import org.bluesbird.pixle.ui.components.LoadFailure
 @Composable
 fun DailyScreen(viewModel: DailyViewModel, isTyping: Boolean, onTypingChange: (Boolean) -> Unit) {
     val play by viewModel.play.collectAsStateWithLifecycle()
-
-    LifecycleStartEffect(viewModel) {
-        viewModel.loadIfNewDay()
-        onStopOrDispose {}
-    }
 
     val game = play.game
     val error = play.error

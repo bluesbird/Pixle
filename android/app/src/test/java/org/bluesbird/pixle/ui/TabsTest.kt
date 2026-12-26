@@ -16,6 +16,7 @@ import org.bluesbird.pixle.FakePractice
 import org.bluesbird.pixle.FakeServer
 import org.bluesbird.pixle.api.GameStatus
 import org.bluesbird.pixle.api.PracticeKind
+import org.bluesbird.pixle.game.FinishedDailyGameStorage
 import org.bluesbird.pixle.game.PendingGuessStorage
 import org.bluesbird.pixle.game.PracticeGameStorage
 import org.bluesbird.pixle.ui.daily.DailyViewModel
@@ -109,6 +110,7 @@ class TabsTest {
             DailyViewModel(
                 api,
                 PendingGuessStorage(server.sessionStore, "pending_guess"),
+                FinishedDailyGameStorage(server.sessionStore),
                 Clock.fixed(Instant.parse("2026-10-28T20:00:00Z"), ZoneOffset.UTC),
             ),
             PracticeViewModel(

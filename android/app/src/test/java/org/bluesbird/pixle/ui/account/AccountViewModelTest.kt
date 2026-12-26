@@ -29,6 +29,7 @@ import org.bluesbird.pixle.api.Session
 import org.bluesbird.pixle.api.errorText
 import org.bluesbird.pixle.cookie
 import org.bluesbird.pixle.fakeIdToken
+import org.bluesbird.pixle.game.FinishedDailyGameStorage
 import org.bluesbird.pixle.game.PendingGuessStorage
 import org.bluesbird.pixle.game.PracticeGameStorage
 import org.bluesbird.pixle.ui.SessionState
@@ -299,6 +300,21 @@ class AccountViewModelTest {
     }
 
     @Test
+    fun `the daily reminder goes by the daily game of whoever plays`() = runTest {
+        val app = startApp(startServer())
+        guess(app.daily, "Albert Einstein")
+        signIn(app)
+        assertTrue(app.isTodayFinished())
+
+        signOut(app)
+        openTabs(app)
+        assertFalse(app.isTodayFinished())
+
+        signIn(app)
+        assertTrue(app.isTodayFinished())
+    }
+
+    @Test
     fun `a refused username keeps the dialog open and says why`() = runTest {
         val app = startApp(startServer())
         signIn(app)
@@ -320,6 +336,7 @@ class AccountViewModelTest {
         private val pendingDailyGuess = PendingGuessStorage(server.sessionStore, "pending_guess")
         private val pendingPracticeGuess = PendingGuessStorage(server.sessionStore, "pending_practice_guess")
         private val practiceGame = PracticeGameStorage(server.sessionStore)
+        private val finishedDailyGame = FinishedDailyGameStorage(server.sessionStore)
         private val clock = Clock.fixed(Instant.parse("2026-10-28T20:00:00Z"), ZoneOffset.UTC)
 
         val activity = object : ViewModelStoreOwner {
@@ -332,9 +349,11 @@ class AccountViewModelTest {
 
         private val ready get() = sessionViewModel.state.value as SessionState.Ready
         val session get() = ready.session
-        val daily get() = viewModel(ready.tabs) { DailyViewModel(api, pendingDailyGuess, clock) }
+        val daily get() = viewModel(ready.tabs) { DailyViewModel(api, pendingDailyGuess, finishedDailyGame, clock) }
         val practice get() = viewModel(ready.tabs) { PracticeViewModel(api, pendingPracticeGuess, practiceGame) }
         val guessedNames get() = daily.game.guesses.map { it.name }
+
+        suspend fun isTodayFinished() = finishedDailyGame.isTodayFinished(clock.instant())
 
         private inline fun <reified T : ViewModel> viewModel(owner: ViewModelStoreOwner, noinline create: () -> T) =
             ViewModelProvider.create(owner, viewModelFactory { initializer { create() } })[T::class]
