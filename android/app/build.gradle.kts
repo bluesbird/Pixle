@@ -28,7 +28,7 @@ android {
             buildConfigField("String", "BASE_URL", "\"http://localhost:5173\"")
         }
         release {
-            buildConfigField("String", "BASE_URL", "\"https://pixle.duckdns.org\"")
+            buildConfigField("String", "BASE_URL", "\"https://pixle-daily.com\"")
         }
     }
 

@@ -232,7 +232,7 @@ jobs:
           for path in / /api/health; do
             curl --fail --silent --show-error --output /dev/null \
               --retry 10 --retry-delay 3 --retry-all-errors --max-time 15 \
-              "https://pixle.duckdns.org$path"
+              "https://pixle-daily.com$path"
           done
 
       - name: Remove SSH credentials

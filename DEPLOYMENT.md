@@ -62,13 +62,16 @@ curl --fail http://127.0.0.1:18000/api/health
 curl --fail http://127.0.0.1:18080/
 ```
 
-## 3. Configure Caddy for pixle.duckdns.org
+## 3. Configure Caddy for pixle-daily.com
 
 The Caddyfile belongs to `vps-infra`, not Mnemo or Pixle. It routes:
 
 - `/api/*` -> `host.docker.internal:18000`
 - `/puzzles/*` -> `/srv/pixle/puzzles/public` (via `handle_path`)
 - everything else -> `host.docker.internal:18080`
+
+`pixle.duckdns.org`, the first address, and `www.pixle-daily.com` only redirect to
+`pixle-daily.com`.
 
 Deploy gateway changes from the `vps-infra` checkout with `bash deploy.sh`.
 Normal Pixle deployments do not modify or restart the shared gateway.
@@ -112,13 +115,13 @@ Sign-in with Google stays off until all three of these are set in `.env.producti
 ```sh
 GOOGLE_CLIENT_ID=<client ID>.apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=<client secret>
-PUBLIC_URL=https://pixle.duckdns.org
+PUBLIC_URL=https://pixle-daily.com
 ```
 
 The client ID and secret come from the OAuth client in the Google Auth Platform.
 Its authorized redirect URIs must include `PUBLIC_URL` followed by
 `/api/sign-in/google/callback`, here
-`https://pixle.duckdns.org/api/sign-in/google/callback`. With none of the three
+`https://pixle-daily.com/api/sign-in/google/callback`. With none of the three
 set, the sign-in routes redirect to `/?sign_in_error=sign_in_unavailable`. With
 only some set, the API refuses to start. Recreate the API container after
 changing them:
@@ -154,7 +157,7 @@ curl --fail http://127.0.0.1:18000/api/health
 
 After updating Caddy:
 
-1. Open `https://pixle.duckdns.org` on desktop and mobile.
+1. Open `https://pixle-daily.com` on desktop and mobile.
 2. Confirm daily puzzle loads and `/puzzles/.../level-*.jpg` is reachable.
 3. Confirm guess flow, scoring, and reload persistence.
 4. Restart Pixle services (`docker compose --env-file .env.production restart`) and verify daily progress remains.

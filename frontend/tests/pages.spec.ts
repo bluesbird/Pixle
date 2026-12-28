@@ -104,6 +104,14 @@ test("in a short window only the player rows scroll", async ({ page, isMobile })
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
+test("the link for Google Play opens the part about deleting an account", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 500 });
+  await mockApi(page);
+  await page.goto("/about#delete-account");
+  await expect(page.getByRole("heading", { name: "Delete your account" })).toBeInViewport();
+  await expect(page.getByRole("heading", { name: "About Pixle" })).not.toBeInViewport();
+});
+
 test("on a phone short pages fill the screen and long ones scroll as a whole", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockApi(page);

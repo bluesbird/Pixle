@@ -14,7 +14,7 @@ Guess the famous person hidden in a photo mosaic. Five guesses; each wrong guess
 
 One shared puzzle every day at midnight UTC. Solve earlier for more points, or try unscored mosaic and pixelated practice games. No signup required.
 
-**Play the game**: https://pixle.duckdns.org
+**Play the game**: https://pixle-daily.com
 
 ## Application architecture
 
