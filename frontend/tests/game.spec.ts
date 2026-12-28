@@ -231,6 +231,7 @@ for (const { path, name } of [
 ] as const) {
   test(`${name} practice picked on ${path} starts on the game page once`, async ({ page }) => {
     await mockApi(page);
+    await openGame(page); // Closes "How to play", which would open after /about.
     await openGame(page, path);
     await startPractice(page, name);
     await expect(page.getByText("Practice mode (unscored)")).toBeVisible();

@@ -162,7 +162,7 @@ Versions: the latest stable ones when step 3 starts, pinned in `gradle/libs.vers
 
 ## Step 8: Domain and privacy
 
-- [ ] Open
+- [x] **Done**
 
 - **(you)** Buy the domain, point it at the VPS and add it to the Caddyfile in `vps-infra`. Keep `pixle.duckdns.org` as a redirect.
 - **(you)** Set `PUBLIC_URL` in `.env.production`, and in Google Cloud add the new callback URL and the new home page.

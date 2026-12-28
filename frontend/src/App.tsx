@@ -32,7 +32,7 @@ export function App() {
     picked?.key === key ? picked.preview : "original";
 
   useEffect(() => {
-    if (markHowToSeen()) setShowHowTo(true);
+    if (page !== "about" && markHowToSeen()) setShowHowTo(true);
   }, []);
 
   /** Starts a practice game here, or opens the game page to start it there. */
@@ -84,7 +84,7 @@ export function App() {
     <footer>
       <Countdown />
       <div className="footer-links">
-        <a className="footer-link" href="/about">About Pixle</a>
+        <a className="footer-link" href="/about">About &amp; Privacy</a>
         <a className="github-link" href="https://github.com/bluesbird/Pixle" target="_blank" rel="noreferrer"
           aria-label="Pixle on GitHub" title="Pixle on GitHub">
           <GitHubIcon />

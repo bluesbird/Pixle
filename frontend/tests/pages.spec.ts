@@ -49,10 +49,20 @@ test("the footer links to the about page with the privacy policy", async ({ page
   await mockApi(page);
   await openGame(page);
   await expect(page.getByRole("contentinfo").getByRole("link", { name: "Pixle on GitHub" })).toBeVisible();
-  await page.getByRole("link", { name: "About Pixle" }).click();
+  await page.getByRole("link", { name: "About & Privacy" }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/about");
   await expect(page.getByRole("heading", { name: "Privacy" })).toBeInViewport();
   await expect(page.getByText("choose Delete account")).toBeVisible();
+});
+
+test("how to play waits for the first page other than the about page", async ({ page }) => {
+  await mockApi(page);
+  await page.goto("/about");
+  await expect(page.getByRole("heading", { name: "Privacy" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await page.goto("/");
+  await expect(page.getByRole("dialog", { name: "How to play" })).toBeVisible();
 });
 
 /** Where the header's logo and the footer sit in the window. */
