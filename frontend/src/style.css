@@ -94,6 +94,7 @@ a { color: inherit; text-underline-offset: 4px; }
 }
 .account-button svg { flex: none; width: 15px; height: 15px; fill: currentColor; }
 .account-icon { justify-content: center; width: 36px; padding: 0; }
+.account-icon svg { width: 17px; height: 17px; }
 .account-button:hover:not(:disabled) { background: #243f2d; border-color: #243f2d; }
 .account-button[aria-expanded="true"] { box-shadow: 0 0 0 3px #c6ccb9; }
 .account { margin-left: 8px; }
@@ -291,7 +292,9 @@ footer { border-top: 1px solid #d9d9cc; margin-top: 20px; padding: 14px 0 18px; 
 .leaderboard th:last-child, .leaderboard td:last-child { padding-right: 10px; }
 .leaderboard .leaderboard-player { width: 100%; text-align: left; overflow-wrap: anywhere; }
 .leaderboard td.leaderboard-player { font-weight: 600; }
-.leaderboard tr[aria-current="true"] td { background: #e3e8dc; }
+.leaderboard tr[aria-current="true"] td { background: #e3e8dc; border-color: transparent; }
+.leaderboard tr[aria-current="true"] td:first-child { border-radius: 8px 0 0 8px; }
+.leaderboard tr[aria-current="true"] td:last-child { border-radius: 0 8px 8px 0; }
 .leaderboard .win-streak { font-size: 13px; }
 .leaderboard-gap td { padding-top: 4px; padding-bottom: 4px; color: #7a8171; }
 /* Keeps the header from shifting sideways between pages that scroll and pages that do not. */
@@ -356,6 +359,7 @@ footer { border-top: 1px solid #d9d9cc; margin-top: 20px; padding: 14px 0 18px; 
   footer { margin-top: 32px; flex-wrap: wrap; }
   .leaderboard th, .leaderboard td { padding-inline: 8px; }
   .leaderboard-detail { display: none; }
+  .leaderboard tr[aria-current="true"] td:nth-child(3) { border-radius: 0 8px 8px 0; }
   .play-panel .eyebrow-button { margin: 15px 0 10px; }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -472,7 +476,7 @@ footer { border-top: 1px solid #d9d9cc; margin-top: 20px; padding: 14px 0 18px; 
 :root[data-theme="dark"] .leaderboard th,
 :root[data-theme="dark"] .leaderboard td { border-color: #3b4049; }
 :root[data-theme="dark"] .leaderboard th { color: #b6bdc9; background: #191b20; }
-:root[data-theme="dark"] .leaderboard tr[aria-current="true"] td { background: #363d48; }
+:root[data-theme="dark"] .leaderboard tr[aria-current="true"] td { background: #363d48; border-color: transparent; }
 :root[data-theme="dark"] .leaderboard-gap td { color: #aeb4bf; }
 :root[data-theme="dark"] .text-button,
 :root[data-theme="dark"] .eyebrow-button { background: none; }

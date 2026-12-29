@@ -48,7 +48,7 @@ export function PlayerMenu({ session, welcome, onSignIn, onSignOut, onDeleteAcco
       <button className="menu-option" type="button" onClick={() => setView("rename")}>Change it?</button>
     </div>}
     {view === "menu" && <div className="menu-list player-panel" id="player-menu-list">
-      <p className="player-note">Hi {session.username}</p>
+      <p className="player-note">Hi, {session.username}!</p>
       <button className="menu-option" type="button" onClick={() => setView("rename")}>Change username</button>
       <button className="menu-option" type="button" onClick={() => setView("delete")}>Delete account</button>
       <button className="menu-option" type="button"

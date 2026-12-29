@@ -26,7 +26,7 @@ test("a signed-in player sees their username and can sign out", async ({ page })
   await expect(page.getByRole("link", { name: "Sign in" })).toHaveCount(0);
   await playerMenu.click();
   await expect(playerMenu).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByText("Hi Sleepy Otter")).toBeVisible();
+  await expect(page.getByText("Hi, Sleepy Otter!")).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/api/sign-in/google");
   await expect(playerMenu).toHaveCount(0);

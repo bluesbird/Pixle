@@ -60,7 +60,8 @@ export function AboutPage({ error }: { error: string }) {
     <section aria-labelledby="about-imprint-title">
       <h2 id="about-imprint-title">Imprint</h2>
       <p>
-        <strong>Operator and privacy contact:</strong> Lorenz Moser<br />
+        <strong>Operator and privacy contact:</strong><br />
+        Lorenz Moser<br />
         <a href="mailto:lorenz.moser.bw@gmail.com">lorenz.moser.bw@gmail.com</a>
       </p>
       <p>Hosting is provided by Contabo. Photo credits are listed with each puzzle.</p>
