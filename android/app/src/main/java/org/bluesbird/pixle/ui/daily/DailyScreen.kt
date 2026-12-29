@@ -34,7 +34,12 @@ fun DailyScreen(viewModel: DailyViewModel, isTyping: Boolean, onTypingChange: (B
         game != null -> GameView(
             viewModel, play, game, isTyping, onTypingChange,
             resultTitle = "Meet today's face.",
-            belowTargetName = { Text("${game.score} points / ${game.maxGuesses * 100}") },
+            belowTargetName = {
+                Text(
+                    "${game.score} points / ${game.maxGuesses * 100}",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
             belowHistory = {
                 val dailyRecord by viewModel.dailyRecord.collectAsStateWithLifecycle()
                 DailyRecordCard(dailyRecord, onRetry = viewModel::reloadDailyRecord, Modifier.padding(top = 8.dp))
@@ -63,7 +68,7 @@ private fun Countdown() {
 
     Text(
         "Next in ${formatCountdown(now)}",
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
     )
 }

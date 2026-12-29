@@ -1,5 +1,6 @@
 package org.bluesbird.pixle.ui.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,9 +24,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.bluesbird.pixle.api.Game
@@ -74,7 +77,10 @@ fun GameView(
             if (!isTyping) Messages(play, onRefresh = viewModel::load)
             if (game.isFinished) {
                 LevelPicker(game, pickedLevel, onPick = { pickedLevel = it })
-                GameResult(game, resultTitle, belowTargetName)
+                GameResult(
+                    game, resultTitle, belowTargetName,
+                    onShowPortrait = if (pickedLevel == null) null else ({ pickedLevel = null }),
+                )
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     LevelProgress(game, Modifier.weight(1f).padding(vertical = 4.dp))
@@ -119,11 +125,23 @@ private fun Messages(play: GameState, onRefresh: () -> Unit) {
     }
 }
 
+/** While a detail level is shown, `onShowPortrait` is set, and tapping the target's name returns to the portrait. */
 @Composable
-private fun GameResult(game: Game, title: String, belowTargetName: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(game.targetName.orEmpty(), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+private fun GameResult(
+    game: Game,
+    title: String,
+    belowTargetName: @Composable () -> Unit,
+    onShowPortrait: (() -> Unit)?,
+) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            if (onShowPortrait == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onShowPortrait),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (onShowPortrait == null) Text(title, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else Text("Show original portrait", textDecoration = TextDecoration.Underline)
+            Text(game.targetName.orEmpty(), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+        }
         belowTargetName()
     }
 }

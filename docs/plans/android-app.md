@@ -13,7 +13,7 @@ Each step ships on its own, and its tests pass before the next one starts. Steps
 | Technology | Kotlin and Jetpack Compose, one Gradle module in `android/`, Android only |
 | App ID and name | `org.bluesbird.pixle`, "Pixle". The ID can never change after publishing |
 | Look | The website's colours, logo, dark theme and wording, with Android's own controls |
-| Tabs | Daily, Practice, Leaderboard, Account. "How to play" is a `?` at the top |
+| Tabs | Daily, Practice, Leaderboard, Account. "How to play" is a `?` at the top of Daily and Practice |
 | Session | The same `pixle_session` cookie as the website. No token, no CORS |
 | Website | Keeps its layout, no footer tabs |
 | Domain | An own domain before the first public release. The website moves to it too |

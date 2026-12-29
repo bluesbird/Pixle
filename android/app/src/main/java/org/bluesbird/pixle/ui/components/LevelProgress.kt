@@ -5,16 +5,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,26 +35,23 @@ fun LevelProgress(game: Game, modifier: Modifier = Modifier) {
     }
 }
 
-/** Chooses what the mosaic card shows after the game: a detail level, or the original portrait, which is null. */
+/**
+ * Chooses which detail level the mosaic card shows after the game. Tapping the picked one again picks null, the original
+ * portrait.
+ */
 @Composable
 fun LevelPicker(game: Game, pickedLevel: Int?, onPick: (Int?) -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        TextButton(
-            onClick = { onPick(null) },
-            enabled = pickedLevel != null,
-            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-        ) { Text("The big picture") }
-        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            repeat(game.maxGuesses) { index ->
-                val level = index + 1
-                Segment(
-                    segmentColor(game, index),
-                    isPicked = level == pickedLevel,
-                    Modifier.weight(1f)
-                        .selectable(level == pickedLevel, role = Role.Button) { onPick(level) }
-                        .semantics { contentDescription = "Show detail level $level" },
-                )
-            }
+    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        repeat(game.maxGuesses) { index ->
+            val level = index + 1
+            val isPicked = level == pickedLevel
+            Segment(
+                segmentColor(game, index),
+                isPicked,
+                Modifier.weight(1f)
+                    .selectable(isPicked, role = Role.Button) { onPick(if (isPicked) null else level) }
+                    .semantics { contentDescription = "Show detail level $level" },
+            )
         }
     }
 }

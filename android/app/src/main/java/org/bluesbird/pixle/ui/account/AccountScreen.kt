@@ -5,10 +5,14 @@ import android.os.Build
 import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -16,18 +20,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerDialog
 import androidx.compose.material3.TimePickerDialogDefaults
@@ -42,24 +47,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
-import org.bluesbird.pixle.BuildConfig
 import org.bluesbird.pixle.ReminderSetting
 import org.bluesbird.pixle.Settings
 import org.bluesbird.pixle.ThemeChoice
@@ -75,7 +75,7 @@ private val ThemeChoice.label
         ThemeChoice.DARK -> "Dark"
     }
 
-/** The Account tab: signing in or the signed-in player's account, the daily reminder, the theme, and what Pixle is. */
+/** The Account tab: signing in or the signed-in player's account, the daily reminder, the theme, and "About Pixle". */
 @Composable
 fun AccountScreen(
     viewModel: AccountViewModel,
@@ -85,6 +85,7 @@ fun AccountScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val error = state.error
+    var showAbout by rememberSaveable { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
@@ -92,57 +93,71 @@ fun AccountScreen(
                 .widthIn(max = 550.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (error != null && state.dialog != AccountDialog.RENAME) ErrorBox(error)
             if (session.username == null) AnonymousPlayer(viewModel, state.isBusy)
             else SignedInPlayer(viewModel, session.username, state.isBusy)
-            DailyReminderSetting(settings, dailyReminder)
-            ThemeSetting(settings)
-            About()
+            Card {
+                DailyReminderSetting(settings, dailyReminder)
+                HorizontalDivider()
+                ThemeSetting(settings)
+            }
+            OutlinedButton(
+                onClick = { showAbout = true },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                shape = ControlShape,
+            ) { Text("About Pixle") }
         }
     }
     if (session.username != null) AccountDialogs(viewModel, state, session.username)
+    if (showAbout) AboutDialog(onClose = { showAbout = false })
 }
 
 @Composable
 private fun AnonymousPlayer(viewModel: AccountViewModel, isBusy: Boolean) {
     val context = LocalContext.current
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Signing in keeps your progress across devices and puts you on the leaderboard.")
-        Button(
-            onClick = { viewModel.signIn { nonce -> googleIdToken(context, nonce) } },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            enabled = !isBusy,
-            shape = ControlShape,
-        ) { Text("Sign in with Google") }
+    Card {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("Signing in keeps your progress across devices and puts you on the leaderboard.")
+            Button(
+                onClick = { viewModel.signIn { nonce -> googleIdToken(context, nonce) } },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                enabled = !isBusy,
+                shape = ControlShape,
+            ) { Text("Sign in with Google") }
+        }
     }
 }
 
 @Composable
 private fun SignedInPlayer(viewModel: AccountViewModel, username: String, isBusy: Boolean) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        SectionTitle("Signed in as")
-        Text(username, style = MaterialTheme.typography.headlineSmall)
-        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(
-                onClick = { viewModel.openDialog(AccountDialog.RENAME) },
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                enabled = !isBusy,
-                shape = ControlShape,
-            ) { Text("Change username") }
-            OutlinedButton(
-                onClick = viewModel::signOut,
-                modifier = Modifier.heightIn(min = 48.dp),
-                enabled = !isBusy,
-                shape = ControlShape,
-            ) { Text("Sign out") }
+    Card {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                "Signed in as",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(username, style = MaterialTheme.typography.headlineSmall)
         }
-        TextButton(
+        HorizontalDivider()
+        ActionRow("Change username", isBusy, onClick = { viewModel.openDialog(AccountDialog.RENAME) })
+        HorizontalDivider()
+        ActionRow("Sign out", isBusy, onClick = viewModel::signOut)
+        HorizontalDivider()
+        ActionRow(
+            "Delete account", isBusy,
             onClick = { viewModel.openDialog(AccountDialog.DELETE) },
-            enabled = !isBusy,
-            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-        ) { Text("Delete account") }
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
+}
+
+@Composable
+private fun ActionRow(text: String, isBusy: Boolean, onClick: () -> Unit, color: Color = Color.Unspecified) {
+    CardRow(Modifier.clickable(enabled = !isBusy, role = Role.Button, onClick = onClick)) {
+        Text(text, Modifier.alpha(if (isBusy) 0.38f else 1f), color)
     }
 }
 
@@ -175,41 +190,39 @@ private fun DailyReminderSetting(settings: Settings, dailyReminder: DailyReminde
         onStopOrDispose {}
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle("Daily reminder")
-        Row(
+    CardRow(
+        Modifier.toggleable(isOn, role = Role.Switch) { turnOn ->
+            when {
+                !turnOn -> change(setting.copy(isOn = false))
+                !dailyReminder.isAllowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
+                    permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else -> turnOnIfAllowed()
+            }
+        },
+    ) {
+        Text("Daily reminder", Modifier.weight(1f))
+        Switch(
+            isOn,
+            onCheckedChange = null,
+            // The theme's outline is too pale for the thumb.
+            colors = SwitchDefaults.colors(
+                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                uncheckedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
+        )
+    }
+    if (isOn) {
+        HorizontalDivider()
+        ReminderTime(setting.time, onChange = { change(setting.copy(time = it)) })
+    }
+    if (wasRefused && !isAllowed) {
+        Text(
+            "Pixle is not allowed to send notifications. You can change that in the system settings.",
             Modifier
-                .fillMaxWidth()
-                .toggleable(isOn, role = Role.Switch) { turnOn ->
-                    when {
-                        !turnOn -> change(setting.copy(isOn = false))
-                        !dailyReminder.isAllowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
-                            permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        else -> turnOnIfAllowed()
-                    }
-                }
-                .heightIn(min = 48.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Remind me of the daily puzzle", Modifier.weight(1f))
-            Switch(
-                isOn,
-                onCheckedChange = null,
-                // The theme's outline is too pale for the thumb.
-                colors = SwitchDefaults.colors(
-                    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    uncheckedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                ),
-            )
-        }
-        if (isOn) ReminderTime(setting.time, onChange = { change(setting.copy(time = it)) })
-        if (wasRefused && !isAllowed) {
-            Text(
-                "Pixle is not allowed to send notifications. You can change that in the system settings.",
-                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        }
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 
@@ -218,11 +231,13 @@ private fun DailyReminderSetting(settings: Settings, dailyReminder: DailyReminde
 private fun ReminderTime(time: LocalTime, onChange: (LocalTime) -> Unit) {
     var isPicking by rememberSaveable { mutableStateOf(false) }
     val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
-    OutlinedButton(
-        onClick = { isPicking = true },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        shape = ControlShape,
-    ) { Text("Time: ${time.format(DateTimeFormatter.ofPattern(if (is24Hour) "HH:mm" else "h:mm a"))}") }
+    CardRow(Modifier.clickable(role = Role.Button) { isPicking = true }) {
+        Text("Reminder time", Modifier.weight(1f))
+        Text(
+            time.format(DateTimeFormatter.ofPattern(if (is24Hour) "HH:mm" else "h:mm a")),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 
     if (isPicking) {
         val picker = rememberTimePickerState(time.hour, time.minute, is24Hour)
@@ -244,8 +259,8 @@ private fun ReminderTime(time: LocalTime, onChange: (LocalTime) -> Unit) {
 private fun ThemeSetting(settings: Settings) {
     val theme by settings.theme.collectAsStateWithLifecycle(null)
     val scope = rememberCoroutineScope()
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle("Theme")
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Theme")
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             ThemeChoice.entries.forEachIndexed { index, choice ->
                 SegmentedButton(
@@ -258,30 +273,23 @@ private fun ThemeSetting(settings: Settings) {
     }
 }
 
-/** The texts of `frontend/src/AboutPage.tsx`, with a link instead of the long privacy text. */
 @Composable
-private fun About() {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle("About Pixle")
-        Text("Pixle is a daily guessing game: recognise the famous face hidden in a photo mosaic.")
-        Link("Privacy", "${BuildConfig.BASE_URL}/about#privacy")
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle("Imprint")
-        Text("Operator and privacy contact: Lorenz Moser")
-        Link("lorenz.moser.bw@gmail.com", "mailto:lorenz.moser.bw@gmail.com")
-        Text("Hosting is provided by Contabo. Photo credits are listed with each puzzle.")
-    }
+private fun Card(content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) { Column(content = content) }
 }
 
+/** A row across the whole card. `modifier` makes it react to taps. */
 @Composable
-private fun SectionTitle(text: String) {
-    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall)
-}
-
-/** Opens a page or an email in another app. If there is no such app, tapping it does nothing. */
-@Composable
-private fun Link(text: String, url: String) {
-    val underlined = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline))
-    Text(buildAnnotatedString { withLink(LinkAnnotation.Url(url, underlined)) { append(text) } })
+private fun CardRow(modifier: Modifier, content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
 }

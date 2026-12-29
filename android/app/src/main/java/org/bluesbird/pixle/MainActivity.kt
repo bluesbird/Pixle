@@ -134,7 +134,12 @@ private fun Tabs(app: PixleApp, openDaily: ReceiveChannel<Unit>, sessionViewMode
     LaunchedEffect(Unit) { app.dailyReminder.schedule() }
 
     Scaffold(
-        topBar = { if (!isTyping) TopBar(onShowHowTo = { showHowTo = true }) },
+        topBar = {
+            if (!isTyping) TopBar(
+                hasHowTo = currentRoute != Tab.LEADERBOARD.route && currentRoute != Tab.ACCOUNT.route,
+                onShowHowTo = { showHowTo = true },
+            )
+        },
         bottomBar = {
             if (!isTyping) NavigationBar {
                 Tab.entries.forEach { tab ->
@@ -207,11 +212,11 @@ private fun Tabs(app: PixleApp, openDaily: ReceiveChannel<Unit>, sessionViewMode
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TopBar(onShowHowTo: () -> Unit) {
+private fun TopBar(hasHowTo: Boolean, onShowHowTo: () -> Unit) {
     TopAppBar(
         title = { Image(painterResource(R.drawable.pixle_logo), contentDescription = "Pixle", Modifier.width(100.dp)) },
         actions = {
-            OutlinedIconButton(
+            if (hasHowTo) OutlinedIconButton(
                 onClick = onShowHowTo,
                 modifier = Modifier.padding(end = 8.dp),
                 shape = RoundedCornerShape(8.dp),
