@@ -1,5 +1,10 @@
 package org.bluesbird.pixle.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -21,20 +26,34 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
+import kotlinx.coroutines.withTimeoutOrNull
 import org.bluesbird.pixle.BuildConfig
 import org.bluesbird.pixle.api.Game
 import org.bluesbird.pixle.api.GameStatus
 import org.bluesbird.pixle.api.Level
+import org.bluesbird.pixle.game.key
 import org.bluesbird.pixle.ui.theme.LocalPixleColors
+
+/** How long a picture takes to fade in after a guess or skip, and otherwise, such as for another picture style. */
+private const val GUESS_FADE_MS = 500
+private const val FADE_MS = 250
+
+/** How long the old picture stays while the next one loads. After that, the card says that it is loading. */
+private const val MAX_WAIT_MS = 1_000L
 
 /** The card around the puzzle image. It shows `level`, or the original portrait of a finished game if that is null. */
 @Composable
@@ -55,11 +74,17 @@ fun MosaicCard(game: Game, level: Level?, showCaption: Boolean, modifier: Modifi
         ),
     ) {
         Column {
-            MosaicImage(
-                path = level?.url ?: game.portraitUrl.orEmpty(),
-                description = if (level == null) "Original portrait revealed after finishing the game."
-                else "Detail level ${level.level} of ${game.maxGuesses}. Identify the person.",
-            )
+            // Another game starts without a fade, because its picture shows another person.
+            key(game.key) {
+                FadingPicture(
+                    Picture(
+                        path = level?.url ?: game.portraitUrl.orEmpty(),
+                        description = if (level == null) "Original portrait revealed after finishing the game."
+                        else "Detail level ${level.level} of ${game.maxGuesses}. Identify the person.",
+                        guessesUsed = game.guessesUsed,
+                    ),
+                )
+            }
             if (showCaption) {
                 Caption(
                     if (level == null) "Original portrait" else "Detail ${level.level} / ${game.maxGuesses}",
@@ -68,6 +93,33 @@ fun MosaicCard(game: Game, level: Level?, showCaption: Boolean, modifier: Modifi
             }
         }
     }
+}
+
+private data class Picture(val path: String, val description: String, val guessesUsed: Int)
+
+/** Fades from one picture of a game to the next. The old one stays until the new one is loaded, but not for long. */
+@Composable
+private fun FadingPicture(picture: Picture) {
+    val context = LocalPlatformContext.current
+    var shown by remember { mutableStateOf(picture) }
+    LaunchedEffect(picture) {
+        withTimeoutOrNull(MAX_WAIT_MS) {
+            SingletonImageLoader.get(context).execute(imageRequest(context, picture.path))
+        }
+        shown = picture
+    }
+    AnimatedContent(
+        shown,
+        transitionSpec = {
+            val isAfterGuess = initialState.guessesUsed != targetState.guessesUsed
+            // The old picture stays opaque below the new one, so that the background does not shine through.
+            ContentTransform(
+                fadeIn(tween(if (isAfterGuess) GUESS_FADE_MS else FADE_MS)),
+                ExitTransition.KeepUntilTransitionsFinished,
+                sizeTransform = null,
+            )
+        },
+    ) { MosaicImage(it.path, it.description) }
 }
 
 @Composable
@@ -119,9 +171,12 @@ fun PreloadImages(paths: List<String>) {
     LaunchedEffect(paths) {
         val imageLoader = SingletonImageLoader.get(context)
         for (path in paths) {
-            imageLoader.enqueue(ImageRequest.Builder(context).data(absoluteUrl(path)).build())
+            imageLoader.enqueue(imageRequest(context, path))
         }
     }
 }
+
+private fun imageRequest(context: PlatformContext, path: String) =
+    ImageRequest.Builder(context).data(absoluteUrl(path)).build()
 
 fun absoluteUrl(path: String) = BuildConfig.BASE_URL + path
