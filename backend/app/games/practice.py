@@ -33,7 +33,6 @@ class PracticeGame:
     puzzle_id: str
     levels: list[LevelOutput]
     credits_url: str
-    files: dict[str, bytes] = field(default_factory=dict)
     status: str = "playing"
     guesses_used: int = 0
     guesses: list[GuessOutput] = field(default_factory=list)
@@ -44,6 +43,16 @@ class PracticeGame:
 
     def expired(self, now):
         return now - self.last_active >= PRACTICE_TTL_SECONDS
+
+
+def pixelated_levels(practice_id):
+    return [
+        LevelOutput(
+            level=index, grid=grid, width=768, height=768,
+            url=f"/api/practice/{practice_id}/level-{index:02d}.jpg"
+        )
+        for index, grid in enumerate(PRACTICE_GRIDS, start=1)
+    ]
 
 
 class PracticeService:
@@ -79,6 +88,7 @@ class PracticeService:
             puzzle_id=state.puzzle_id,
             mode="practice",
             practice_id=state.id,
+            pixelated_levels=pixelated_levels(state.id),
             status=state.status,
             guesses_used=state.guesses_used,
             max_guesses=len(state.levels),
@@ -99,28 +109,10 @@ class PracticeService:
         target_id = random.choice(choices)
         practice_id = uuid4().hex
         puzzle_id = f"practice-{practice_id[:16]}"
-        level_files = {}
-        with Image.open(portrait_path(self.context, target_id)) as original:
-            source = original.convert("RGB").resize((768, 768), Image.Resampling.LANCZOS)
-            for index, grid in enumerate(PRACTICE_GRIDS, start=1):
-                reduced = source.resize((grid, grid), Image.Resampling.BILINEAR)
-                blocky = reduced.resize((768, 768), Image.Resampling.NEAREST)
-                output = BytesIO()
-                blocky.save(output, "JPEG", quality=94, subsampling=0)
-                filename = f"level-{index:02d}.jpg"
-                level_files[filename] = output.getvalue()
-        levels = [
-            LevelOutput(
-                level=index, grid=grid, width=768, height=768,
-                url=f"/api/practice/{practice_id}/level-{index:02d}.jpg"
-            )
-            for index, grid in enumerate(PRACTICE_GRIDS, start=1)
-        ]
         game = PracticeGame(
             id=practice_id, player_id=existing_player.id, target_id=target_id,
-            puzzle_id=puzzle_id, levels=levels,
+            puzzle_id=puzzle_id, levels=pixelated_levels(practice_id),
             credits_url=f"/puzzles/{source_puzzle.puzzle_id}/credits.md" if source_puzzle else "/api/people",
-            files=level_files,
         )
         self._store(game)
         return game
@@ -199,10 +191,12 @@ class PracticeService:
         existing_player = player(session, request)
         with self.lock:
             state = self._require_practice(existing_player, practice_id)
-            if level < 1 or level > len(state.levels):
-                raise ApiError(404, ErrorCode.IMAGE_NOT_FOUND, "Practice level not found")
-            filename = f"level-{level:02d}.jpg"
-            data = state.files.get(filename)
-            if data is None:
-                raise ApiError(404, ErrorCode.IMAGE_NOT_FOUND, "Practice level not found")
-        return RawResponse(content=data, media_type="image/jpeg")
+        if level < 1 or level > len(PRACTICE_GRIDS):
+            raise ApiError(404, ErrorCode.IMAGE_NOT_FOUND, "Practice level not found")
+        grid = PRACTICE_GRIDS[level - 1]
+        with Image.open(portrait_path(self.context, state.target_id)) as original:
+            source = original.convert("RGB").resize((768, 768), Image.Resampling.LANCZOS)
+        reduced = source.resize((grid, grid), Image.Resampling.BILINEAR)
+        output = BytesIO()
+        reduced.resize((768, 768), Image.Resampling.NEAREST).save(output, "JPEG", quality=94, subsampling=0)
+        return RawResponse(content=output.getvalue(), media_type="image/jpeg")

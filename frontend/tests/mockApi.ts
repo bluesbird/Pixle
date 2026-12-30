@@ -97,7 +97,7 @@ export async function mockApi(page: Page, options: {
     const state = practiceGame.view(practiceLevels);
     return {
       date: "2026-10-28", puzzle_id: "practice-abcdef0123456789", mode: "practice", practice_id: practiceId,
-      ...state, credits_url: "/api/people",
+      pixelated_levels: practiceLevels, ...state, credits_url: "/api/people",
       ...(state.status === "playing" ? {} : { target_name: "Tom Hanks", portrait_url: `/api/people/${practiceTarget}/portrait` }),
     };
   };
@@ -165,6 +165,7 @@ export async function mockApi(page: Page, options: {
         ...today,
         mode: "practice",
         practice_id: practiceId,
+        pixelated_levels: practiceLevels,
         status: "playing",
         guesses_used: 0,
         level: today.levels[0],

@@ -238,10 +238,12 @@ Error responses carry a human-readable `detail` and a stable `code`, for example
 `{"detail": "Practice game not found", "code": "practice_not_found"}`. Clients
 should choose their messages by `code`; the codes are listed in `backend/app/errors.py`.
 
-Practice games are unscored and do not update `/api/daily-record`. Pixelated practice
-creates five authenticated pixelated images generated from the selected portrait
-at progressively finer block sizes. Mosaic practice reuses pre-generated
-`/puzzles/.../level-*.jpg` puzzles chosen at random from the local puzzle set.
+Practice games are unscored and do not update `/api/daily-record`. Mosaic practice reuses
+pre-generated `/puzzles/.../level-*.jpg` puzzles chosen at random from the local puzzle set.
+Pixelated practice shows the selected portrait at progressively finer block sizes. Every
+practice game lists these pixelated levels in `pixelated_levels`, so the Android app can show
+one game in both picture styles. The API makes each pixelated image when it is requested, and
+only for the player of that game.
 
 PostgreSQL row locks on the player serialize concurrent guesses, including the
 first guess, and uniqueness constraints enforce one game per player/date, one

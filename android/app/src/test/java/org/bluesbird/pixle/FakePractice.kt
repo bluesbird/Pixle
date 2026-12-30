@@ -8,7 +8,6 @@ class FakePractice : FakeGames() {
     var date = "2026-10-28"
 
     private val games = mutableMapOf<String, FakeGame>()
-    private val pixelatedIds = mutableSetOf<String>()
     private var started = 0
 
     override val unknownGame = 404 to "practice_not_found"
@@ -19,25 +18,24 @@ class FakePractice : FakeGames() {
     override fun findGame(id: String) = games[id]
 
     override fun gameJson(id: String): String {
-        val isPixelated = id in pixelatedIds
-        val puzzleId = if (isPixelated) "practice-${id.take(16)}" else PUZZLE_ID
+        val pixelatedLevels = (1..5).joinToString(",") { levelJson(it, "/api/practice/$id") }
         return games.getValue(id).json(
-            """"date":"$date","puzzle_id":"$puzzleId","mode":"practice","practice_id":"$id"""",
-            images = if (isPixelated) "/api/practice/$id" else PUZZLE_PATH,
+            """"date":"$date","puzzle_id":"$PUZZLE_ID","mode":"practice","practice_id":"$id",
+                "pixelated_levels":[$pixelatedLevels]""",
+            images = PUZZLE_PATH,
         )
     }
 
     override fun MockRequestHandleScope.answerOther(path: String) = when (val name = path.substringAfterLast("/")) {
-        "pixelated", "mosaic" -> json(gameJson(start(isPixelated = name == "pixelated")))
+        "mosaic" -> json(gameJson(start()))
         in games -> json(gameJson(name))
         else -> error(unknownGame.first, unknownGame.second)
     }
 
-    private fun start(isPixelated: Boolean): String {
+    private fun start(): String {
         started++
         val id = "$started".padEnd(32, 'a')
         games[id] = FakeGame()
-        if (isPixelated) pixelatedIds += id
         return id
     }
 }

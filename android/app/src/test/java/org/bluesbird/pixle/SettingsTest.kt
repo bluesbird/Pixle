@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import java.time.LocalTime
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import org.bluesbird.pixle.game.PictureStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -36,6 +37,17 @@ class SettingsTest {
         dataStore.edit { it[stringPreferencesKey("theme")] = "SEPIA" }
 
         assertEquals(ThemeChoice.SYSTEM, Settings(dataStore).theme.first())
+    }
+
+    @Test
+    fun `shows practice games pixelated until the player switches, and keeps the choice after a restart`() = runTest {
+        val dataStore = InMemoryDataStore()
+        assertEquals(PictureStyle.PIXELATED, Settings(dataStore).pictureStyle.first())
+
+        for (style in listOf(PictureStyle.MOSAIC, PictureStyle.PIXELATED)) {
+            Settings(dataStore).setPictureStyle(style)
+            assertEquals(style, Settings(dataStore).pictureStyle.first())
+        }
     }
 
     @Test

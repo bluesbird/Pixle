@@ -71,12 +71,6 @@ class GamePlayer(private val api: PixleApi, private val pendingGuesses: PendingG
         return call { send(game, pending) }
     }
 
-    /** Forgets a game that the server no longer knows, and its pending guess. Keeps `error`, which tells the player. */
-    suspend fun drop() {
-        _state.update { GameState(error = it.error) }
-        pendingGuesses.clear()
-    }
-
     fun clearError() = _state.update { it.copy(error = null) }
 
     private fun newRequestId() = UUID.randomUUID().toString()

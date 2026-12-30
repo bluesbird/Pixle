@@ -28,13 +28,14 @@ const dailyGame = gameFields.extend({ mode: z.literal("daily"), practice_id: z.u
 const practiceGame = gameFields.extend({
   mode: z.literal("practice"),
   practice_id: z.string().regex(/^[a-f0-9]{32}$/),
+  pixelated_levels: z.array(levelSchema).min(1),
   score: z.undefined(),
 });
 const playing = {
   status: z.literal("playing"), portrait_url: z.undefined(), target_name: z.undefined(), score: z.undefined(),
 };
 const finished = { status: z.enum(["won", "lost"]), portrait_url: portraitPath, target_name: z.string() };
-/** The server sends `practice_id` only for practice, and the target's name and portrait only once a game is finished. */
+/** The server sends `practice_id` and `pixelated_levels` only for practice, and the target's name and portrait only once a game is finished. */
 export const gameSchema = z.union([
   dailyGame.extend(playing),
   dailyGame.extend({ ...finished, score: z.number().int().nonnegative() }),

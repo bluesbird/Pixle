@@ -28,7 +28,9 @@ test.describe("gameSchema", () => {
     guesses_used: 0, max_guesses: 5, level, levels: [level], guesses: [],
     credits_url: "/puzzles/bbde88819742bd384112a358/credits.md",
   };
-  const practice = { ...daily, mode: "practice", practice_id: "abcdef0123456789abcdef0123456789" };
+  const practice = {
+    ...daily, mode: "practice", practice_id: "abcdef0123456789abcdef0123456789", pixelated_levels: daily.levels,
+  };
   const reveal = { status: "lost", guesses_used: 5, target_name: "Tom Hanks", portrait_url: "/api/people/tom-hanks/portrait" };
   const accepts = (value: object) => gameSchema.safeParse(value).success;
 

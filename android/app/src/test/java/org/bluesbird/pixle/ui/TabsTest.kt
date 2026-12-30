@@ -15,7 +15,6 @@ import org.bluesbird.pixle.FakeDailyGame
 import org.bluesbird.pixle.FakePractice
 import org.bluesbird.pixle.FakeServer
 import org.bluesbird.pixle.api.GameStatus
-import org.bluesbird.pixle.api.PracticeKind
 import org.bluesbird.pixle.game.FinishedDailyGameStorage
 import org.bluesbird.pixle.game.PendingGuessStorage
 import org.bluesbird.pixle.game.PracticeGameStorage
@@ -46,7 +45,6 @@ class TabsTest {
         val server = startServer()
         val tabs = startApp(server)
         guess(tabs.daily, "Adele")
-        startPractice(tabs)
         guess(tabs.practice, "Rihanna")
         guess(tabs.daily, "Tom Hanks")
         guess(tabs.practice, "Albert Einstein")
@@ -63,7 +61,6 @@ class TabsTest {
     fun `keeps an unconfirmed guess in each tab while the other one loads`() = runTest {
         val server = startServer()
         val tabs = startApp(server)
-        startPractice(tabs)
         loseAnswers(tabs)
         tabs.daily.load()
         advanceUntilIdle()
@@ -89,9 +86,9 @@ class TabsTest {
     fun `keeps the daily game's unconfirmed guess when a new practice game starts`() = runTest {
         val server = startServer()
         val tabs = startApp(server)
-        startPractice(tabs)
         loseAnswers(tabs)
-        startPractice(tabs)
+        tabs.practice.start()
+        advanceUntilIdle()
 
         val restarted = startApp(server)
         assertEquals("Adele", restarted.daily.play.value.pending?.name)
@@ -122,11 +119,6 @@ class TabsTest {
         tabs.daily.loadIfNewDay()
         advanceUntilIdle()
         return tabs
-    }
-
-    private fun TestScope.startPractice(tabs: Tabs) {
-        tabs.practice.start(PracticeKind.PIXELATED)
-        advanceUntilIdle()
     }
 
     /** Leaves one unconfirmed guess in each tab. */

@@ -9,7 +9,6 @@ import org.bluesbird.pixle.api.Game
 import org.bluesbird.pixle.api.GameStatus
 import org.bluesbird.pixle.api.Guess
 import org.bluesbird.pixle.api.Person
-import org.bluesbird.pixle.api.PracticeKind
 
 // The same rules as in frontend/src/game.ts.
 
@@ -21,8 +20,14 @@ val Game.isFinished get() = status != GameStatus.PLAYING
 /** Identifies one game: the daily game of a date, or one practice game. */
 val Game.key get() = practiceId ?: date
 
-/** The kind of a practice game. Means nothing for a daily game. */
-val Game.practiceKind get() = if (puzzleId.startsWith("practice-")) PracticeKind.PIXELATED else PracticeKind.MOSAIC
+/** How a practice game shows its target. */
+enum class PictureStyle { PIXELATED, MOSAIC }
+
+/** The same practice game with its levels in `style`. The server sends it with mosaic levels. */
+fun Game.inStyle(style: PictureStyle): Game {
+    if (style == PictureStyle.MOSAIC || pixelatedLevels == null) return this
+    return copy(level = pixelatedLevels.first { it.level == level.level }, levels = pixelatedLevels)
+}
 
 /** Drops case, accents, punctuation and spacing. */
 fun normalize(value: String): String =

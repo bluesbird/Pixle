@@ -28,6 +28,10 @@ A player's game of a daily puzzle. A player has at most one daily game per date.
 A game of a randomly chosen puzzle that earns no score, does not count toward the daily record, and is not kept permanently.
 _Avoid_: Practice round
 
+**Picture style**:
+How a practice game shows its target: pixelated or as a mosaic. In the Android app, players can change it at any time, and the game stays the same.
+_Avoid_: Mode, practice kind
+
 **Cycle**:
 A shuffled order in which every target becomes the target of a daily puzzle exactly once, one per day, before a new shuffled order begins.
 _Avoid_: Schedule

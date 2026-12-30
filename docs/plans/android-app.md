@@ -13,7 +13,7 @@ Each step ships on its own, and its tests pass before the next one starts. Steps
 | Technology | Kotlin and Jetpack Compose, one Gradle module in `android/`, Android only |
 | App ID and name | `org.bluesbird.pixle`, "Pixle". The ID can never change after publishing |
 | Look | The website's colours, logo, dark theme and wording, with Android's own controls |
-| Tabs | Daily, Practice, Leaderboard, Account. "How to play" is a `?` at the top of Daily and Practice |
+| Tabs | Daily, Practice, Leaderboard, Account. "How to play" is a `?` at the top of Daily |
 | Session | The same `pixle_session` cookie as the website. No token, no CORS |
 | Website | Keeps its layout, no footer tabs |
 | Domain | An own domain before the first public release. The website moves to it too |
@@ -134,7 +134,7 @@ Versions: the latest stable ones when step 3 starts, pinned in `gradle/libs.vers
 
 - [x] **Done**
 
-- Practice: choose Pixelated or Mosaic, play, then "Play next". The running game's ID is saved. If the server no longer knows it, the tab shows the choice again.
+- Practice: opens straight into a game, then "Play next". A toggle at the top shows the same game pixelated or as a mosaic. The running game's ID is saved. If the server no longer knows it, a new game starts.
 - Leaderboard: rank, player with win streak, and points, as in the website's mobile layout, with the player's own row highlighted and the gap row. Pull to refresh.
 - Tests: switching tabs keeps both games, an expired practice game, the leaderboard for an anonymous player, an unranked player, and a player below the top 50.
 

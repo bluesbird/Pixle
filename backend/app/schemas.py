@@ -67,6 +67,7 @@ class GameOutput(BaseModel):
     guesses: list[GuessOutput]
     credits_url: str
     practice_id: str | None = None
+    pixelated_levels: list[LevelOutput] | None = None  # A practice game's levels as pixelations of the portrait.
     portrait_url: str | None = None
     score: int | None = None
     target_name: str | None = None

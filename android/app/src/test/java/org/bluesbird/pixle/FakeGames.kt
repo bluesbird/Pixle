@@ -70,6 +70,10 @@ abstract class FakeGames {
     protected abstract fun MockRequestHandleScope.answerOther(path: String): HttpResponseData
 }
 
+/** `images` is the path of the level's image. */
+fun levelJson(level: Int, images: String) =
+    """{"level":$level,"grid":8,"width":768,"height":768,"url":"$images/level-0$level.jpg"}"""
+
 /** One game with the guess rules the server applies. The target is Albert Einstein. */
 class FakeGame {
     /** The recorded guesses by request ID; a skip has no name. */
@@ -92,9 +96,6 @@ class FakeGame {
 
     /** `identity` holds the fields that say which game this is; `images` is the path of its levels. */
     fun json(identity: String, images: String): String {
-        fun levelJson(level: Int) =
-            """{"level":$level,"grid":8,"width":768,"height":768,"url":"$images/level-0$level.jpg"}"""
-
         val status = if (isWon) "won" else if (isFinished) "lost" else "playing"
         val level = if (isFinished) guesses.size else guesses.size + 1
         val names = guesses.values.withIndex().joinToString(",") { (index, name) ->
@@ -104,7 +105,7 @@ class FakeGame {
         val result = if (!isFinished) "" else
             ""","target_name":"$TARGET","portrait_url":"/api/people/albert-einstein/portrait""""
         return """{$identity,"status":"$status","guesses_used":${guesses.size},"max_guesses":5,
-            "level":${levelJson(level)},"levels":[${(1..5).joinToString(",", transform = ::levelJson)}],
+            "level":${levelJson(level, images)},"levels":[${(1..5).joinToString(",") { levelJson(it, images) }}],
             "guesses":[$names],"credits_url":"$PUZZLE_PATH/credits.md"$result}"""
     }
 }

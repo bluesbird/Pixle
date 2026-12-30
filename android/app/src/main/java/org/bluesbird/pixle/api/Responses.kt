@@ -36,6 +36,8 @@ data class Game(
     /** The detail level the player has reached. */
     val level: Level,
     val levels: List<Level>,
+    /** A practice game's levels in the pixelated picture style; null for a daily game. */
+    @SerialName("pixelated_levels") val pixelatedLevels: List<Level>? = null,
     val guesses: List<Guess>,
     @SerialName("credits_url") val creditsUrl: String,
     @SerialName("portrait_url") val portraitUrl: String? = null,

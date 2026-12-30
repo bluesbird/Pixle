@@ -24,7 +24,6 @@ import org.bluesbird.pixle.FakePlayers
 import org.bluesbird.pixle.FakeServer
 import org.bluesbird.pixle.TOKEN
 import org.bluesbird.pixle.api.ApiError
-import org.bluesbird.pixle.api.PracticeKind
 import org.bluesbird.pixle.api.Session
 import org.bluesbird.pixle.api.errorText
 import org.bluesbird.pixle.cookie
@@ -178,7 +177,8 @@ class AccountViewModelTest {
         for (current in listOf(app, startApp(app.server))) {
             assertEquals(emptyList<String>(), current.guessedNames)
             assertNull(current.daily.play.value.pending)
-            assertTrue(current.practice.isChoosing.value)
+            assertEquals(0, current.practice.game.guessesUsed)
+            assertNull(current.practice.play.value.pending)
             assertNull(current.practice.play.value.error)
         }
         assertEquals(guessesBefore, app.server.sentGuesses)
@@ -409,8 +409,6 @@ class AccountViewModelTest {
 
     /** Leaves a running practice game, and one unconfirmed guess in each tab. */
     private fun TestScope.leaveUnfinishedGames(app: App) {
-        app.practice.start(PracticeKind.PIXELATED)
-        advanceUntilIdle()
         players.losesAnswers = true
         guess(app.daily, "Adele")
         guess(app.practice, "Rihanna")

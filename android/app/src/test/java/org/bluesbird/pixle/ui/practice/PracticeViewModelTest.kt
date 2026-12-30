@@ -10,17 +10,18 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.bluesbird.pixle.FakePractice
 import org.bluesbird.pixle.FakeServer
+import org.bluesbird.pixle.PUZZLE_PATH
+import org.bluesbird.pixle.api.Game
 import org.bluesbird.pixle.api.GameStatus
-import org.bluesbird.pixle.api.PracticeKind
 import org.bluesbird.pixle.game.PendingGuessStorage
+import org.bluesbird.pixle.game.PictureStyle
 import org.bluesbird.pixle.game.PracticeGameStorage
-import org.bluesbird.pixle.game.practiceKind
+import org.bluesbird.pixle.game.inStyle
 import org.bluesbird.pixle.ui.error
 import org.bluesbird.pixle.ui.game
 import org.bluesbird.pixle.ui.guess
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -39,24 +40,34 @@ class PracticeViewModelTest {
     fun resetMainDispatcher() = Dispatchers.resetMain()
 
     @Test
-    fun `offers the choice of a kind until a practice game starts`() = runTest {
+    fun `opens straight into a practice game`() = runTest {
         val viewModel = startApp(startServer())
-        assertTrue(viewModel.isChoosing.value)
-        assertNull(viewModel.play.value.game)
-        assertNull(viewModel.play.value.error)
-
-        start(viewModel, PracticeKind.MOSAIC)
-        assertFalse(viewModel.isChoosing.value)
         assertEquals(0, viewModel.game.guessesUsed)
+        assertNull(viewModel.play.value.error)
+        assertNull(viewModel.play.value.notice)
         assertEquals(practice.catalogue, viewModel.people.value.map { it.name })
     }
 
     @Test
-    fun `wins a pixelated practice game without a score`() = runTest {
+    fun `shows the same game in both picture styles`() = runTest {
         val viewModel = startApp(startServer())
-        start(viewModel, PracticeKind.PIXELATED)
-        assertEquals(PracticeKind.PIXELATED, viewModel.game.practiceKind)
+        guess(viewModel, "Adele")
+        val pixelated = viewModel.game.inStyle(PictureStyle.PIXELATED)
+        val mosaic = viewModel.game.inStyle(PictureStyle.MOSAIC)
 
+        assertEquals("/api/practice/${viewModel.game.practiceId}/level-02.jpg", pixelated.level.url)
+        assertEquals("$PUZZLE_PATH/level-02.jpg", mosaic.level.url)
+        for (game in listOf(pixelated, mosaic)) {
+            assertEquals(viewModel.game.practiceId, game.practiceId)
+            assertEquals(listOf("Adele"), game.guesses.map { it.name })
+            assertEquals(listOf(1, 2, 3, 4, 5), game.levels.map { it.level })
+            assertEquals(game.level, game.levels[1])
+        }
+    }
+
+    @Test
+    fun `wins a practice game without a score`() = runTest {
+        val viewModel = startApp(startServer())
         viewModel.skip()
         advanceUntilIdle()
         assertEquals(2, viewModel.game.level.level)
@@ -67,11 +78,8 @@ class PracticeViewModelTest {
     }
 
     @Test
-    fun `loses a mosaic practice game without a score`() = runTest {
+    fun `loses a practice game without a score`() = runTest {
         val viewModel = startApp(startServer())
-        start(viewModel, PracticeKind.MOSAIC)
-        assertEquals(PracticeKind.MOSAIC, viewModel.game.practiceKind)
-
         listOf("Adele", "Beyoncé", "Rihanna", "Taylor Swift", "Tom Hanks").forEach { guess(viewModel, it) }
         assertEquals(GameStatus.LOST, viewModel.game.status)
         assertEquals("Albert Einstein", viewModel.game.targetName)
@@ -79,100 +87,80 @@ class PracticeViewModelTest {
     }
 
     @Test
-    fun `plays the next game of the same kind`() = runTest {
+    fun `plays the next game after a finished one`() = runTest {
         val viewModel = startApp(startServer())
-        for (kind in PracticeKind.entries) {
-            start(viewModel, kind)
-            guess(viewModel, "Albert Einstein")
-            val finished = viewModel.game
+        guess(viewModel, "Albert Einstein")
+        val finished = viewModel.game
 
-            start(viewModel, finished.practiceKind)
-            assertNotEquals(finished.practiceId, viewModel.game.practiceId)
-            assertEquals(kind, viewModel.game.practiceKind)
-            assertEquals(GameStatus.PLAYING, viewModel.game.status)
-        }
-    }
-
-    @Test
-    fun `switches to the other kind in the middle of a game`() = runTest {
-        val viewModel = startApp(startServer())
-        start(viewModel, PracticeKind.PIXELATED)
-        practice.losesNextAnswer = true
-        guess(viewModel, "Adele")
-
-        start(viewModel, PracticeKind.MOSAIC)
-        assertEquals(PracticeKind.MOSAIC, viewModel.game.practiceKind)
+        start(viewModel)
+        assertNotEquals(finished.practiceId, viewModel.game.practiceId)
+        assertEquals(GameStatus.PLAYING, viewModel.game.status)
         assertEquals("", viewModel.query.text.toString())
-        assertNull(viewModel.play.value.pending)
     }
 
     @Test
     fun `restores the running game after a restart`() = runTest {
         val server = startServer()
         val viewModel = startApp(server)
-        start(viewModel, PracticeKind.PIXELATED)
         guess(viewModel, "Adele")
 
         val restarted = startApp(server)
-        assertFalse(restarted.isChoosing.value)
         assertEquals(viewModel.game, restarted.game)
         assertEquals(listOf("Adele"), restarted.game.guesses.map { it.name })
     }
 
     @Test
-    fun `offers the choice again when the game has expired after a restart`() = runTest {
+    fun `starts a new game without a notice when the saved one has expired after a restart`() = runTest {
         val server = startServer()
-        start(startApp(server), PracticeKind.PIXELATED)
+        val expired = startApp(server).game
         practice.expire()
 
         val restarted = startApp(server)
-        assertExpired(restarted)
-        assertNull(startApp(server).play.value.error)
-
-        start(restarted, PracticeKind.MOSAIC)
-        assertNull(restarted.play.value.error)
-        assertEquals(PracticeKind.MOSAIC, restarted.game.practiceKind)
+        assertReplaced(expired, restarted)
+        assertNull(restarted.play.value.notice)
+        assertEquals(restarted.game, startApp(server).game)
     }
 
     @Test
-    fun `offers the choice again when the game has expired before a guess`() = runTest {
+    fun `starts a new game with a notice when the game expires during play`() = runTest {
         val server = startServer()
         val viewModel = startApp(server)
-        start(viewModel, PracticeKind.PIXELATED)
+        val expired = viewModel.game
         practice.expire()
         guess(viewModel, "Adele")
 
-        assertExpired(viewModel)
-        assertNull(startApp(server).play.value.error)
+        assertReplaced(expired, viewModel)
+        assertEquals("Your practice game expired. Here is a new one.", viewModel.play.value.notice)
+        assertEquals("", viewModel.query.text.toString())
+        assertEquals(viewModel.game, startApp(server).game)
     }
 
     @Test
     fun `drops an unconfirmed guess when its game has expired`() = runTest {
         val server = startServer()
         val viewModel = startApp(server)
-        start(viewModel, PracticeKind.PIXELATED)
+        val expired = viewModel.game
         practice.losesNextAnswer = true
         guess(viewModel, "Adele")
         practice.expire()
 
         viewModel.load()
         advanceUntilIdle()
-        assertExpired(viewModel)
+        assertReplaced(expired, viewModel)
         assertNull(viewModel.play.value.pending)
+        assertNull(startApp(server).play.value.pending)
     }
 
     @Test
     fun `can restore the game after a failed start`() = runTest {
         val server = startServer()
         val viewModel = startApp(server)
-        start(viewModel, PracticeKind.PIXELATED)
         guess(viewModel, "Adele")
         practice.isOffline = true
 
         val restarted = startApp(server)
         assertTrue(restarted.error.contains("Connection interrupted"))
         assertNull(restarted.play.value.game)
-        assertFalse(restarted.isChoosing.value)
 
         practice.isOffline = false
         restarted.load()
@@ -183,7 +171,6 @@ class PracticeViewModelTest {
     @Test
     fun `retries a guess with the same request ID after a lost answer`() = runTest {
         val viewModel = startApp(startServer())
-        start(viewModel, PracticeKind.PIXELATED)
         practice.losesNextAnswer = true
         guess(viewModel, "Adele")
         assertTrue(viewModel.error.contains("Connection interrupted"))
@@ -202,7 +189,6 @@ class PracticeViewModelTest {
             practice.date = "2026-10-28"
             practice.requestIds.clear()
             val viewModel = startApp(server)
-            start(viewModel, PracticeKind.PIXELATED)
             practice.losesNextAnswer = true
             guess(viewModel, "Adele")
             practice.date = date
@@ -223,12 +209,11 @@ class PracticeViewModelTest {
     fun `keeps the running game when a new one cannot start`() = runTest {
         val server = startServer()
         val viewModel = startApp(server)
-        start(viewModel, PracticeKind.PIXELATED)
         practice.losesNextAnswer = true
         guess(viewModel, "Adele")
         val running = viewModel.game
         practice.isOffline = true
-        start(viewModel, PracticeKind.MOSAIC)
+        start(viewModel)
 
         assertTrue(viewModel.error.contains("Connection interrupted"))
         assertEquals(running, viewModel.game)
@@ -241,19 +226,24 @@ class PracticeViewModelTest {
     }
 
     @Test
-    fun `keeps offering the choice when the first game cannot start`() = runTest {
-        val viewModel = startApp(startServer())
+    fun `can start the first game after a failed start`() = runTest {
         practice.isOffline = true
-        start(viewModel, PracticeKind.PIXELATED)
-
+        val viewModel = startApp(startServer())
         assertTrue(viewModel.error.contains("Connection interrupted"))
-        assertTrue(viewModel.isChoosing.value)
+        assertNull(viewModel.play.value.game)
+
+        practice.isOffline = false
+        viewModel.load()
+        advanceUntilIdle()
+        assertNull(viewModel.play.value.error)
+        assertEquals(0, viewModel.game.guessesUsed)
     }
 
-    private fun assertExpired(viewModel: PracticeViewModel) {
-        assertTrue(viewModel.isChoosing.value)
-        assertNull(viewModel.play.value.game)
-        assertEquals("This practice game has expired. Start a new one.", viewModel.error)
+    /** `viewModel` shows a new game instead of `expired`. */
+    private fun assertReplaced(expired: Game, viewModel: PracticeViewModel) {
+        assertNotEquals(expired.practiceId, viewModel.game.practiceId)
+        assertEquals(0, viewModel.game.guessesUsed)
+        assertNull(viewModel.play.value.error)
     }
 
     private fun assertGuessedOnce(viewModel: PracticeViewModel) {
@@ -275,8 +265,8 @@ class PracticeViewModelTest {
         return viewModel
     }
 
-    private fun TestScope.start(viewModel: PracticeViewModel, kind: PracticeKind) {
-        viewModel.start(kind)
+    private fun TestScope.start(viewModel: PracticeViewModel) {
+        viewModel.start()
         advanceUntilIdle()
     }
 }

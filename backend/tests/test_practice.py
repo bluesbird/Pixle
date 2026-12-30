@@ -1,9 +1,11 @@
 from datetime import timedelta
+from io import BytesIO
 import json
 from unittest.mock import patch
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
+from PIL import Image
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
@@ -69,6 +71,24 @@ class PracticeTests(ApiTestCase):
         self.assertIn(puzzle_id, self.available_puzzle_ids())
         self.assertTrue(practice["level"]["url"].startswith("/puzzles/" + puzzle_id + "/level-"))
         self.assertEqual(practice["credits_url"], f"/puzzles/{puzzle_id}/credits.md")
+
+    def test_mosaic_practice_game_can_also_be_played_pixelated(self):
+        practice = self.client.post("/api/practice/mosaic").json()
+        practice_id = practice["practice_id"]
+        pixelated = practice["pixelated_levels"]
+        self.assertEqual([(level["level"], level["grid"]) for level in pixelated],
+                         [(level["level"], level["grid"]) for level in practice["levels"]])
+        for level in pixelated:
+            with Image.open(BytesIO(self.client.get(level["url"]).content)) as image:
+                self.assertEqual(image.size, (level["width"], level["height"]))
+        self.assertEqual(self.practice_skip(practice_id).json()["pixelated_levels"], pixelated)
+        self.assertError(self.client.get(f"/api/practice/{practice_id}/level-06.jpg"), 404, "image_not_found")
+        with TestClient(self.app) as other:
+            self.assertEqual(other.post("/api/session").status_code, 201)
+            self.assertError(other.get(pixelated[0]["url"]), 404, "practice_not_found")
+
+    def test_daily_game_has_no_pixelated_levels(self):
+        self.assertNotIn("pixelated_levels", self.client.get("/api/puzzles/daily").json())
 
     def test_mosaic_practice_works_without_configured_daily_entries(self):
         with Session(self.engine) as session, session.begin():

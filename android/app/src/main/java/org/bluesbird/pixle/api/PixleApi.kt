@@ -30,12 +30,6 @@ private const val TIMEOUT_MS = 20_000L
 /** A failed API call. `status` is 0 when no answer arrived; `message` can be shown to the player. */
 class ApiError(val status: Int, override val message: String, val code: String? = null) : Exception(message)
 
-/** The kinds of practice games, with their names in the API's paths. */
-enum class PracticeKind(val path: String) {
-    PIXELATED("pixelated"),
-    MOSAIC("mosaic"),
-}
-
 /** The app's only network code. Writes are sent once; reads retry when the connection fails. */
 class PixleApi(
     engine: HttpClientEngine,
@@ -98,7 +92,8 @@ class PixleApi(
 
     suspend fun practiceGame(practiceId: String): Game = get("/api/practice/$practiceId")
 
-    suspend fun startPractice(kind: PracticeKind): Game = post("/api/practice/${kind.path}")
+    /** Starts a practice game with levels in both picture styles. One from `/api/practice/pixelated` has only one. */
+    suspend fun startPractice(): Game = post("/api/practice/mosaic")
 
     suspend fun leaderboard(): Leaderboard = get("/api/leaderboard")
 

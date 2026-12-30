@@ -49,7 +49,7 @@ The code is in `app/src/main/java/org/bluesbird/pixle/`.
 | File or folder | Job |
 |---|---|
 | `PixleApp.kt` | Creates the objects that live as long as the app |
-| `Settings.kt` | What the app remembers whoever plays: the theme, the daily reminder, and that "How to play" was seen |
+| `Settings.kt` | What the app remembers whoever plays: the theme, the daily reminder, the picture style, and that "How to play" was seen |
 | `MainActivity.kt` | The four tabs, the logo and the `?` |
 | `api/` | `PixleApi`, the only network code, with the response models, the error messages and the cookie storage |
 | `game/` | The game rules, `GamePlayer`, which plays one game against the API, and the storage of the pending guesses, the practice game's ID and the date of the finished daily game. Never imports from `ui/` |
@@ -118,11 +118,13 @@ keytool -list -v -alias androiddebugkey -keystore $HOME\.android\debug.keystore 
 
 ## Practice
 
-- The player chooses Pixelated or Mosaic. "Play next" starts another game of the same kind, and
-  a button below the guess history starts one of the other kind.
+- The tab opens straight into a game, and "Play next" starts another one. The app starts every game
+  as mosaic practice, because the server sends those with levels in both picture styles.
+- The toggle at the top switches the picture style. The game, its guesses and its detail level stay
+  the same. The first game is pixelated; after that the app remembers the last picture style.
 - The running practice game's ID is saved, so that a restart returns to it. The server forgets
   practice games after a day without a guess and whenever it restarts. When it answers
-  `practice_not_found`, the app forgets the ID too and offers the choice again.
+  `practice_not_found`, the app starts a new game, and says so if the player was looking at the old one.
 - Guesses are saved and retried as in the daily game, but in a place of their own, so that
   neither tab drops the other's. A practice game is recognised by its ID, never by its `date`,
   which is only the server's current UTC date.

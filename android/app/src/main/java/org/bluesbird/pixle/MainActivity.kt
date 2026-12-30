@@ -11,6 +11,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -31,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -49,6 +51,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.launch
 import org.bluesbird.pixle.ui.HowToPlayDialog
 import org.bluesbird.pixle.ui.OutdatedScreen
 import org.bluesbird.pixle.ui.SessionState
@@ -61,6 +64,7 @@ import org.bluesbird.pixle.ui.daily.DailyScreen
 import org.bluesbird.pixle.ui.daily.DailyViewModel
 import org.bluesbird.pixle.ui.leaderboard.LeaderboardScreen
 import org.bluesbird.pixle.ui.leaderboard.LeaderboardViewModel
+import org.bluesbird.pixle.ui.practice.PictureStyleToggle
 import org.bluesbird.pixle.ui.practice.PracticeScreen
 import org.bluesbird.pixle.ui.practice.PracticeViewModel
 import org.bluesbird.pixle.ui.theme.PixleTheme
@@ -118,6 +122,8 @@ private fun Tabs(app: PixleApp, openDaily: ReceiveChannel<Unit>, sessionViewMode
     val accountViewModel = viewModel { AccountViewModel(app.api, sessionViewModel) }
     val navController = rememberNavController()
     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
+    val pictureStyle by app.settings.pictureStyle.collectAsStateWithLifecycle(null)
+    val scope = rememberCoroutineScope()
     var showHowTo by rememberSaveable { mutableStateOf(false) }
     var isTyping by remember { mutableStateOf(false) }
 
@@ -135,10 +141,16 @@ private fun Tabs(app: PixleApp, openDaily: ReceiveChannel<Unit>, sessionViewMode
 
     Scaffold(
         topBar = {
-            if (!isTyping) TopBar(
-                hasHowTo = currentRoute != Tab.LEADERBOARD.route && currentRoute != Tab.ACCOUNT.route,
-                onShowHowTo = { showHowTo = true },
-            )
+            if (!isTyping) TopBar {
+                when (currentRoute) {
+                    Tab.DAILY.route -> HowToPlayButton(onClick = { showHowTo = true })
+                    Tab.PRACTICE.route -> PictureStyleToggle(
+                        pictureStyle,
+                        onChange = { scope.launch { app.settings.setPictureStyle(it) } },
+                        Modifier.padding(end = 8.dp),
+                    )
+                }
+            }
         },
         bottomBar = {
             if (!isTyping) NavigationBar {
@@ -183,6 +195,7 @@ private fun Tabs(app: PixleApp, openDaily: ReceiveChannel<Unit>, sessionViewMode
                                     viewModel(state.tabs) {
                                         PracticeViewModel(app.api, app.pendingPracticeGuess, app.practiceGame)
                                     },
+                                    pictureStyle,
                                     isTyping,
                                     onTypingChange = { isTyping = it },
                                 )
@@ -212,18 +225,21 @@ private fun Tabs(app: PixleApp, openDaily: ReceiveChannel<Unit>, sessionViewMode
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TopBar(hasHowTo: Boolean, onShowHowTo: () -> Unit) {
+private fun TopBar(actions: @Composable RowScope.() -> Unit) {
     TopAppBar(
         title = { Image(painterResource(R.drawable.pixle_logo), contentDescription = "Pixle", Modifier.width(100.dp)) },
-        actions = {
-            if (hasHowTo) OutlinedIconButton(
-                onClick = onShowHowTo,
-                modifier = Modifier.padding(end = 8.dp),
-                shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            ) {
-                Text("?", Modifier.clearAndSetSemantics { contentDescription = "How to play" }, fontWeight = FontWeight.Bold)
-            }
-        },
+        actions = actions,
     )
+}
+
+@Composable
+private fun HowToPlayButton(onClick: () -> Unit) {
+    OutlinedIconButton(
+        onClick,
+        modifier = Modifier.padding(end = 8.dp),
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    ) {
+        Text("?", Modifier.clearAndSetSemantics { contentDescription = "How to play" }, fontWeight = FontWeight.Bold)
+    }
 }

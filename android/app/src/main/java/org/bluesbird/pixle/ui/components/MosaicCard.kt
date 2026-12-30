@@ -39,7 +39,8 @@ import org.bluesbird.pixle.ui.theme.LocalPixleColors
 /** The card around the puzzle image. It shows `level`, or the original portrait of a finished game if that is null. */
 @Composable
 fun MosaicCard(game: Game, level: Level?, showCaption: Boolean, modifier: Modifier = Modifier) {
-    PreloadImages(game)
+    // So that the next detail level appears without a delay.
+    PreloadImages(game.levels.map { it.url } + listOfNotNull(game.portraitUrl))
     Surface(
         modifier,
         shape = RoundedCornerShape(12.dp),
@@ -111,13 +112,13 @@ private fun Caption(text: String, creditsPath: String) {
     }
 }
 
-/** Loads all images of the game, so that the next detail level appears without a delay. */
+/** Loads images before they are shown. */
 @Composable
-private fun PreloadImages(game: Game) {
+fun PreloadImages(paths: List<String>) {
     val context = LocalPlatformContext.current
-    LaunchedEffect(game.levels, game.portraitUrl) {
+    LaunchedEffect(paths) {
         val imageLoader = SingletonImageLoader.get(context)
-        for (path in game.levels.map { it.url } + listOfNotNull(game.portraitUrl)) {
+        for (path in paths) {
             imageLoader.enqueue(ImageRequest.Builder(context).data(absoluteUrl(path)).build())
         }
     }

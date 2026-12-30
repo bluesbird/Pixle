@@ -8,8 +8,10 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import java.time.LocalTime
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import org.bluesbird.pixle.game.PictureStyle
 
 private val HOW_TO_SEEN = booleanPreferencesKey("how_to_seen")
+private val PICTURE_STYLE = stringPreferencesKey("picture_style")
 private val REMINDER_IS_ON = booleanPreferencesKey("reminder_is_on")
 private val REMINDER_TIME = stringPreferencesKey("reminder_time")
 private val THEME = stringPreferencesKey("theme")
@@ -29,6 +31,15 @@ class Settings(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setTheme(theme: ThemeChoice) {
         dataStore.edit { it[THEME] = theme.name }
+    }
+
+    /** The picture style practice games were last shown in. */
+    val pictureStyle: Flow<PictureStyle> = dataStore.data.map { saved ->
+        PictureStyle.entries.find { it.name == saved[PICTURE_STYLE] } ?: PictureStyle.PIXELATED
+    }
+
+    suspend fun setPictureStyle(style: PictureStyle) {
+        dataStore.edit { it[PICTURE_STYLE] = style.name }
     }
 
     val reminder: Flow<ReminderSetting> = dataStore.data.map { saved ->

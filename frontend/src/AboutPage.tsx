@@ -30,8 +30,8 @@ export function AboutPage({ error }: { error: string }) {
       </p>
       <p>
         Your theme preference and a guess that the server has not confirmed yet stay in your browser.
-        The Android app keeps them on your phone, together with the cookie, your current practice game
-        and the time of your daily reminder.
+        The Android app keeps them on your phone, together with the cookie, your current practice game,
+        the picture style of your practice games and the time of your daily reminder.
       </p>
       <p>
         The server processes IP addresses, request paths and timestamps to deliver Pixle and diagnose

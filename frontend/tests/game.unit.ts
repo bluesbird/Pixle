@@ -21,6 +21,7 @@ const daily: Game = {
   credits_url: "/puzzles/bbde88819742bd384112a358/credits.md",
 };
 const practiceId = "abcdef0123456789abcdef0123456789";
+const practice = { ...daily, mode: "practice" as const, practice_id: practiceId, pixelated_levels: [level] };
 
 test.describe("normalize", () => {
   test("ignores case, accents and punctuation", () => {
@@ -73,8 +74,8 @@ test.describe("practiceKind", () => {
   test("tells random faces from mosaic practice", () => {
     expect(practiceKind(null)).toBeNull();
     expect(practiceKind(daily)).toBeNull();
-    expect(practiceKind({ ...daily, mode: "practice", practice_id: practiceId })).toBe("mosaic");
-    expect(practiceKind({ ...daily, mode: "practice", practice_id: practiceId, puzzle_id: "practice-abcdef0123456789" }))
+    expect(practiceKind(practice)).toBe("mosaic");
+    expect(practiceKind({ ...practice, puzzle_id: "practice-abcdef0123456789" }))
       .toBe("pixelated");
   });
 });
@@ -89,7 +90,7 @@ test.describe("createGuess", () => {
   });
 
   test("targets the practice game", () => {
-    expect(createGuess({ ...daily, mode: "practice", practice_id: practiceId }, "Adele"))
+    expect(createGuess(practice, "Adele"))
       .toMatchObject({ mode: "practice", practice_id: practiceId, guess: "Adele" });
   });
 });
