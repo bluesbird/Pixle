@@ -123,4 +123,4 @@ private fun PreloadImages(game: Game) {
     }
 }
 
-private fun absoluteUrl(path: String) = BuildConfig.BASE_URL + path
+fun absoluteUrl(path: String) = BuildConfig.BASE_URL + path
